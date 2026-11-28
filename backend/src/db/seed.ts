@@ -573,6 +573,100 @@ export async function seedDatabase(): Promise<void> {
       );
     }
 
+    // 10. Seed Phase 3 multi-institution benchmarking partner, integrations & pending credential
+    const metroId = await ensureOrg(
+      'Metro Institute of Applied Sciences',
+      'institution',
+      'Higher Education',
+      'Applied engineering and data sciences institute participating in SkillBridge cross-institution benchmarking.',
+      'metroinstitute.edu',
+      '2026-2027',
+    );
+    const metroAdminId = await ensureUser(
+      'director.sato@metroinstitute.edu',
+      'Dr. Kenji Sato',
+      'institution',
+      metroId,
+      'oidc-kenji-sato',
+    );
+    const metroStudentId = await ensureUser(
+      'aria.gomez@metroinstitute.edu',
+      'Aria Gomez',
+      'student',
+      metroId,
+      'oidc-aria-gomez',
+    );
+    await client.query(
+      `INSERT INTO student_profiles (user_id, education, department, program, graduation_year, headline, portfolio_visibility)
+       VALUES ($1, 'B.S. Software Systems', 'Engineering', 'Cloud Systems', 2027, 'Cloud & Security Student', 'recruiters')
+       ON CONFLICT (user_id) DO NOTHING`,
+      [metroStudentId],
+    );
+    await assignStudentSkill(metroStudentId, '2.B.3.e', 'intermediate', 'project_evidenced', 'Python & Go services', 'Capstone microservice');
+    await assignStudentSkill(metroStudentId, '2.C.3.a', 'intermediate', 'verified', 'Docker & Linux', 'Lab credential');
+
+    const metroCourse = await client.query('SELECT 1 FROM courses WHERE institution_id = $1 LIMIT 1', [metroId]);
+    if (!metroCourse.rowCount) {
+      const mc = await client.query<{ id: string }>(
+        `INSERT INTO courses (institution_id, created_by, code, name, department, program, semester, description)
+         VALUES ($1, $2, 'ENG-305', 'Cloud & Security Foundations', 'Engineering', 'B.S. Software Systems', 'Fall 2026', 'Containerization, OIDC security, and automated testing.')
+         RETURNING id`,
+        [metroId, metroAdminId],
+      );
+      const mlo = await client.query<{ id: string }>(
+        `INSERT INTO learning_outcomes (course_id, code, description) VALUES ($1, 'LO-1', 'Deploy containerized services with OAuth access controls.') RETURNING id`,
+        [mc.rows[0].id],
+      );
+      for (const extId of ['2.C.3.a', '2.C.9.a']) {
+        const sid = skillIdByExternalId.get(extId);
+        if (sid) {
+          await client.query(
+            `INSERT INTO outcome_skills (outcome_id, skill_id, coverage_level, confidence, review_status, reviewed_by)
+             VALUES ($1, $2, 'assessed', 0.95, 'confirmed', $3) ON CONFLICT (outcome_id, skill_id) DO NOTHING`,
+            [mlo.rows[0].id, sid, metroAdminId],
+          );
+        }
+      }
+    }
+
+    await client.query(
+      `INSERT INTO learning_platform_integrations (organization_id, provider_name, integration_type, endpoint_url, status, last_synced_at)
+       VALUES
+         ($1, 'Moodle LMS (LTI 1.3)', 'lti_1_3', 'https://lms.stateuniversity.edu/lti', 'active', NOW()),
+         ($1, 'Coursera Campus Sync', 'rest_api', 'https://api.coursera.org/api/businesses.v1', 'active', NOW() - INTERVAL '2 days')
+       ON CONFLICT (organization_id, provider_name) DO NOTHING`,
+      [univId],
+    );
+
+    const existingExtCred = await client.query(
+      'SELECT 1 FROM external_credential_syncs WHERE student_id = $1 LIMIT 1',
+      [studentId],
+    );
+    if (!existingExtCred.rowCount) {
+      const integ = await client.query<{ id: string }>(
+        'SELECT id FROM learning_platform_integrations WHERE organization_id = $1 LIMIT 1',
+        [univId],
+      );
+      const apiSkillId = skillIdByExternalId.get('2.B.3.b') ?? null;
+      if (integ.rowCount) {
+        await client.query(
+          `INSERT INTO external_credential_syncs (student_id, integration_id, external_course_title, mapped_skill_id, credential_code, verified)
+           VALUES ($1, $2, 'REST API Design & Automated Verification', $3, 'MOODLE-CS310-2026', TRUE)
+           ON CONFLICT (student_id, integration_id, credential_code) DO NOTHING`,
+          [studentId, integ.rows[0].id, apiSkillId],
+        );
+      }
+    }
+
+    const existingDocs = await client.query('SELECT count(*)::int AS cnt FROM documents');
+    if ((existingDocs.rows[0]?.cnt ?? 0) === 0) {
+      await client.query(
+        `INSERT INTO documents (owner_id, document_type, original_filename, storage_key, mime_type, file_size_bytes, verification_status, visibility, sha256_digest)
+         VALUES ($1, 'certificate', 'PostgreSQL-Performance-Certificate.pdf', 'seed-cert-postgres.pdf', 'application/pdf', 184320, 'pending', 'recruiters', 'e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855')`,
+        [studentId],
+      );
+    }
+
     await client.query('COMMIT');
     console.log('Seed data applied successfully.');
   } catch (err) {

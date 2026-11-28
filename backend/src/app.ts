@@ -8,6 +8,7 @@ import { adminRouter } from './routes/admin.js';
 import { analyticsRouter } from './routes/analytics.js';
 import { authRouter } from './routes/auth.js';
 import { coursesRouter } from './routes/courses.js';
+import { integrationsRouter } from './routes/integrations.js';
 import { jobsRouter } from './routes/jobs.js';
 import { matchesRouter } from './routes/matches.js';
 import { notificationsRouter } from './routes/notifications.js';
@@ -45,6 +46,7 @@ export function createApp() {
   app.use('/api', matchesRouter);
   app.use('/api/courses', coursesRouter);
   app.use('/api/analytics', analyticsRouter);
+  app.use('/api/integrations', integrationsRouter);
   app.use('/api/notifications', notificationsRouter);
   app.use('/api/admin', adminRouter);
 

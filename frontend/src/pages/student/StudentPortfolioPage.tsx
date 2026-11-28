@@ -18,8 +18,18 @@ interface DocumentRow {
   original_filename: string;
   verification_status: string;
   verification_method?: string;
+  sha256_digest?: string;
   file_size_bytes: number;
   created_at: string;
+}
+
+interface SyncedCredential {
+  id: string;
+  external_course_title: string;
+  provider_name: string;
+  mapped_skill_name?: string;
+  credential_code: string;
+  completion_date: string;
 }
 
 export function StudentPortfolioPage() {
@@ -30,6 +40,7 @@ export function StudentPortfolioPage() {
   );
   const [projects, setProjects] = useState<PortfolioProject[]>([]);
   const [documents, setDocuments] = useState<DocumentRow[]>([]);
+  const [syncedCredentials, setSyncedCredentials] = useState<SyncedCredential[]>([]);
   const [docType, setDocType] = useState<'resume' | 'certificate' | 'project_report'>('resume');
   const [file, setFile] = useState<File | null>(null);
   const [uploadMsg, setUploadMsg] = useState<string | null>(null);
@@ -41,20 +52,24 @@ export function StudentPortfolioPage() {
   const [projRepo, setProjRepo] = useState('');
 
   const loadPortfolio = useCallback(async () => {
-    const data = await apiRequest<{
-      portfolio: {
-        title: string;
-        summary: string;
-        visibility: 'private' | 'applied_recruiters' | 'recruiters';
-        projects_json: PortfolioProject[];
-      };
-      documents: DocumentRow[];
-    }>('/api/portfolios/me');
+    const [data, intg] = await Promise.all([
+      apiRequest<{
+        portfolio: {
+          title: string;
+          summary: string;
+          visibility: 'private' | 'applied_recruiters' | 'recruiters';
+          projects_json: PortfolioProject[];
+        };
+        documents: DocumentRow[];
+      }>('/api/portfolios/me'),
+      apiRequest<{ syncedCredentials: SyncedCredential[] }>('/api/integrations'),
+    ]);
     setTitle(data.portfolio.title);
     setSummary(data.portfolio.summary ?? '');
     setVisibility(data.portfolio.visibility);
     setProjects(data.portfolio.projects_json ?? []);
     setDocuments(data.documents);
+    setSyncedCredentials(intg.syncedCredentials);
   }, []);
 
   useEffect(() => {
@@ -170,6 +185,11 @@ export function StudentPortfolioPage() {
                     <div className="text-xs text-slate-500 capitalize">
                       {doc.document_type.replace('_', ' ')} · Status: {doc.verification_status}
                     </div>
+                    {doc.sha256_digest && (
+                      <div className="text-[10px] font-mono text-slate-400 truncate">
+                        SHA-256: {doc.sha256_digest.slice(0, 20)}...
+                      </div>
+                    )}
                   </div>
                   <a
                     href={`${API_BASE}/api/portfolios/documents/${doc.id}/download`}
@@ -181,6 +201,26 @@ export function StudentPortfolioPage() {
               ))}
               {documents.length === 0 && (
                 <p className="text-xs text-slate-500">No documents uploaded yet.</p>
+              )}
+            </div>
+          </div>
+
+          <div className="bg-white rounded-xl border border-slate-200 p-5 shadow-sm">
+            <h3 className="font-bold text-[#12203A] mb-3">
+              Synced External Learning Credentials ({syncedCredentials.length})
+            </h3>
+            <div className="space-y-2">
+              {syncedCredentials.map((sc) => (
+                <div key={sc.id} className="p-3 rounded-lg bg-[#F1F5F9] border border-slate-200 text-xs">
+                  <div className="font-semibold text-[#12203A]">{sc.external_course_title}</div>
+                  <div className="text-slate-600 mt-0.5">
+                    {sc.provider_name} · Code: {sc.credential_code}
+                    {sc.mapped_skill_name ? ` · O*NET: ${sc.mapped_skill_name}` : ''}
+                  </div>
+                </div>
+              ))}
+              {syncedCredentials.length === 0 && (
+                <p className="text-xs text-slate-500">No synced LMS credentials yet.</p>
               )}
             </div>
           </div>

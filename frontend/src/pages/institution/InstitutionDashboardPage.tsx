@@ -1,5 +1,5 @@
 import { useEffect, useState } from 'react';
-import { BarChart3, Download } from 'lucide-react';
+import { BarChart3, Building2, Download } from 'lucide-react';
 import { Bar, BarChart, CartesianGrid, Legend, ResponsiveContainer, Tooltip, XAxis, YAxis } from 'recharts';
 import { API_BASE, apiRequest } from '../../api/client';
 import { DashboardLayout } from '../../components/DashboardLayout';
@@ -29,20 +29,38 @@ interface InstitutionAnalytics {
   metricDefinitions: Record<string, string>;
 }
 
+interface BenchmarkRow {
+  id: string;
+  institution_name: string;
+  academic_year: string;
+  course_count: number;
+  confirmed_skills_covered: number;
+  active_students: number;
+  avg_confirmed_skills_per_student: number;
+}
+
 export function InstitutionDashboardPage() {
   const [data, setData] = useState<InstitutionAnalytics | null>(null);
+  const [benchmarks, setBenchmarks] = useState<BenchmarkRow[]>([]);
+  const [privacyNotice, setPrivacyNotice] = useState('');
 
   useEffect(() => {
     apiRequest<InstitutionAnalytics>('/api/analytics/institution')
       .then(setData)
       .catch(() => setData(null));
+    apiRequest<{ benchmarks: BenchmarkRow[]; privacyNotice: string }>('/api/analytics/benchmarking')
+      .then((b) => {
+        setBenchmarks(b.benchmarks);
+        setPrivacyNotice(b.privacyNotice);
+      })
+      .catch(() => setBenchmarks([]));
   }, []);
 
   const emp = data?.employabilityIndicators;
 
   return (
     <DashboardLayout
-      title="Institution Skill Demand & Curriculum Analytics"
+      title="Institution Skill Demand, Curriculum & Benchmarking"
       subtitle={`${data?.institution?.name ?? 'Institution'} · Academic Year ${data?.institution?.academic_year ?? '2026-2027'}`}
     >
       <div className="flex justify-end mb-4">
@@ -98,6 +116,43 @@ export function InstitutionDashboardPage() {
               <Bar dataKey="students_confirmed" name="Students Confirmed" fill="#12203A" radius={[4, 4, 0, 0]} />
             </BarChart>
           </ResponsiveContainer>
+        </div>
+      </div>
+
+      {/* Phase 3: Institution-Wide Benchmarking */}
+      <div className="bg-white rounded-xl border border-slate-200 p-6 shadow-sm mb-6">
+        <h2 className="font-bold text-[#12203A] mb-1 flex items-center gap-2">
+          <Building2 className="h-5 w-5 text-[#1AA097]" />
+          Multi-Institution Benchmarking
+        </h2>
+        <p className="text-xs text-slate-500 mb-4">{privacyNotice}</p>
+        <div className="overflow-x-auto">
+          <table className="w-full text-sm">
+            <thead>
+              <tr className="text-left text-xs text-slate-500 border-b border-slate-200">
+                <th className="py-2">Institution</th>
+                <th className="py-2">Academic Year</th>
+                <th className="py-2">Mapped Courses</th>
+                <th className="py-2">Confirmed O*NET Skills</th>
+                <th className="py-2">Active Students</th>
+                <th className="py-2">Avg Skills / Student</th>
+              </tr>
+            </thead>
+            <tbody>
+              {benchmarks.map((b) => (
+                <tr key={b.id} className="border-b border-slate-100">
+                  <td className="py-2.5 font-semibold text-[#12203A]">{b.institution_name}</td>
+                  <td className="py-2.5 text-slate-600">{b.academic_year ?? '—'}</td>
+                  <td className="py-2.5">{b.course_count}</td>
+                  <td className="py-2.5 text-[#1AA097] font-semibold">{b.confirmed_skills_covered}</td>
+                  <td className="py-2.5">{b.active_students}</td>
+                  <td className="py-2.5 text-[#2767B5] font-semibold">
+                    {b.avg_confirmed_skills_per_student}
+                  </td>
+                </tr>
+              ))}
+            </tbody>
+          </table>
         </div>
       </div>
 

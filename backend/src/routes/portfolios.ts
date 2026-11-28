@@ -9,6 +9,7 @@ import { query } from '../db/pool.js';
 import { requireActiveAccount, requireAuth, requireRole } from '../middleware/auth.js';
 import { extractSkillsWithAI } from '../services/aiClient.js';
 import { recordAuditLog } from '../services/audit.js';
+import { createNotification } from '../services/notifications.js';
 
 export const portfoliosRouter = Router();
 
@@ -49,7 +50,7 @@ portfoliosRouter.get(
       query('SELECT * FROM portfolios WHERE student_id = $1', [userId]),
       query(
         `SELECT id, document_type, original_filename, mime_type, file_size_bytes,
-                verification_status, verification_method, verified_at, visibility, created_at
+                verification_status, verification_method, verified_at, visibility, sha256_digest, created_at
          FROM documents WHERE owner_id = $1 ORDER BY created_at DESC`,
         [userId],
       ),
@@ -167,11 +168,12 @@ portfoliosRouter.post(
           ? req.body.resumeText.trim()
           : extractReadableText(ext, file.buffer);
 
+      const sha256Digest = crypto.createHash('sha256').update(file.buffer).digest('hex');
       const userId = req.authUser!.id;
       const inserted = await query<{ id: string }>(
-        `INSERT INTO documents (owner_id, document_type, original_filename, storage_key, mime_type, file_size_bytes, extracted_text)
-         VALUES ($1, $2, $3, $4, $5, $6, $7)
-         RETURNING id, document_type, original_filename, mime_type, file_size_bytes, verification_status, visibility, created_at`,
+        `INSERT INTO documents (owner_id, document_type, original_filename, storage_key, mime_type, file_size_bytes, extracted_text, sha256_digest)
+         VALUES ($1, $2, $3, $4, $5, $6, $7, $8)
+         RETURNING id, document_type, original_filename, mime_type, file_size_bytes, verification_status, visibility, sha256_digest, created_at`,
         [
           userId,
           docTypeParsed.data,
@@ -180,6 +182,7 @@ portfoliosRouter.post(
           file.mimetype,
           file.size,
           extractedText,
+          sha256Digest,
         ],
       );
 
@@ -358,6 +361,25 @@ portfoliosRouter.get('/students/:studentId', requireAuth, requireActiveAccount, 
   });
 });
 
+portfoliosRouter.get(
+  '/pending-verifications',
+  requireAuth,
+  requireActiveAccount,
+  requireRole('institution', 'academician'),
+  async (_req, res) => {
+    const rows = await query(
+      `SELECT d.id, d.owner_id, u.full_name AS student_name, u.email AS student_email,
+              d.document_type, d.original_filename, d.file_size_bytes,
+              d.verification_status, d.verification_method, d.sha256_digest, d.created_at
+       FROM documents d
+       JOIN users u ON u.id = d.owner_id
+       WHERE d.document_type IN ('certificate', 'project_report', 'internship_report')
+       ORDER BY CASE d.verification_status WHEN 'pending' THEN 0 ELSE 1 END, d.created_at DESC`,
+    );
+    res.json({ documents: rows.rows });
+  },
+);
+
 const verifyDocSchema = z.object({
   status: z.enum(['verified', 'rejected']),
   verificationMethod: z.string().min(2).max(160),
@@ -374,17 +396,33 @@ portfoliosRouter.patch(
       res.status(400).json({ error: parsed.error.flatten() });
       return;
     }
-    const updated = await query(
+    const updated = await query<{
+      id: string;
+      owner_id: string;
+      original_filename: string;
+      verification_status: string;
+      verification_method: string;
+      sha256_digest: string | null;
+      verified_at: string;
+    }>(
       `UPDATE documents
        SET verification_status = $1, verified_by = $2, verification_method = $3, verified_at = NOW()
        WHERE id = $4
-       RETURNING id, owner_id, original_filename, verification_status, verification_method, verified_at`,
+       RETURNING id, owner_id, original_filename, verification_status, verification_method, sha256_digest, verified_at`,
       [parsed.data.status, req.authUser!.id, parsed.data.verificationMethod, req.params.id],
     );
     if (!updated.rowCount) {
       res.status(404).json({ error: 'Document not found' });
       return;
     }
+
+    await createNotification({
+      userId: updated.rows[0].owner_id,
+      category: 'governance',
+      title: `Credential ${parsed.data.status}`,
+      message: `${updated.rows[0].original_filename} was marked "${parsed.data.status}" (${parsed.data.verificationMethod}).`,
+      link: '/student/portfolio',
+    });
 
     await recordAuditLog({
       actorId: req.authUser!.id,

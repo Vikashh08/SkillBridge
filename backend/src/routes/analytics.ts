@@ -233,3 +233,44 @@ analyticsRouter.get(
     });
   },
 );
+
+/**
+ * Phase 3: Cross-institution anonymized benchmarking (strictly aggregated, no student PII).
+ */
+analyticsRouter.get(
+  '/benchmarking',
+  requireAuth,
+  requireActiveAccount,
+  requireRole('institution', 'academician'),
+  async (_req, res) => {
+    const rows = await query(
+      `SELECT o.id, o.name AS institution_name, o.academic_year,
+              COUNT(DISTINCT c.id)::int AS course_count,
+              COUNT(DISTINCT CASE WHEN os.review_status = 'confirmed' THEN os.skill_id END)::int AS confirmed_skills_covered,
+              COUNT(DISTINCT CASE WHEN ur.role = 'student' AND u.status = 'active' THEN ur.user_id END)::int AS active_students,
+              ROUND(
+                COALESCE(
+                  COUNT(DISTINCT ss.id)::numeric /
+                  NULLIF(COUNT(DISTINCT CASE WHEN ur.role = 'student' AND u.status = 'active' THEN ur.user_id END), 0),
+                  0
+                ),
+                1
+              )::float AS avg_confirmed_skills_per_student
+       FROM organizations o
+       LEFT JOIN courses c ON c.institution_id = o.id
+       LEFT JOIN learning_outcomes lo ON lo.course_id = c.id
+       LEFT JOIN outcome_skills os ON os.outcome_id = lo.id
+       LEFT JOIN user_roles ur ON ur.organization_id = o.id
+       LEFT JOIN users u ON u.id = ur.user_id
+       LEFT JOIN student_skills ss ON ss.student_id = ur.user_id AND ss.confirmed_by_user = TRUE
+       WHERE o.organization_type = 'institution'
+       GROUP BY o.id
+       ORDER BY confirmed_skills_covered DESC, o.name ASC`,
+    );
+
+    res.json({
+      benchmarks: rows.rows,
+      privacyNotice: 'Benchmarking figures are strictly aggregated per institution; student-level records are never shared across institutions.',
+    });
+  },
+);

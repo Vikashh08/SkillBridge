@@ -1,0 +1,96 @@
+{
+  "realm": "skillbridge",
+  "enabled": true,
+  "displayName": "SkillBridge Identity Provider",
+  "registrationAllowed": true,
+  "loginWithEmailAllowed": true,
+  "duplicateEmailsAllowed": false,
+  "resetPasswordAllowed": true,
+  "editUsernameAllowed": false,
+  "sslRequired": "none",
+  "clients": [
+    {
+      "clientId": "skillbridge-web",
+      "name": "SkillBridge Web Application",
+      "enabled": true,
+      "protocol": "openid-connect",
+      "publicClient": false,
+      "secret": "skillbridge-client-secret",
+      "standardFlowEnabled": true,
+      "directAccessGrantsEnabled": true,
+      "redirectUris": [
+        "http://localhost:4000/api/auth/callback",
+        "http://localhost:5173/*"
+      ],
+      "webOrigins": [
+        "http://localhost:5173",
+        "http://localhost:4000"
+      ],
+      "defaultClientScopes": [
+        "web-origins",
+        "acr",
+        "profile",
+        "roles",
+        "email"
+      ]
+    }
+  ],
+  "roles": {
+    "realm": [
+      { "name": "student", "description": "Student role" },
+      { "name": "industry", "description": "Industry recruiter role" },
+      { "name": "academician", "description": "Academician / faculty role" },
+      { "name": "institution", "description": "Institution administrator role" }
+    ]
+  },
+  "users": [
+    {
+      "username": "maya.patel",
+      "email": "maya.patel@stateuniversity.edu",
+      "emailVerified": true,
+      "enabled": true,
+      "firstName": "Maya",
+      "lastName": "Patel",
+      "credentials": [
+        { "type": "password", "value": "SkillBridge123!", "temporary": false }
+      ],
+      "realmRoles": ["student"]
+    },
+    {
+      "username": "alex.rivera",
+      "email": "alex.rivera@novatech.io",
+      "emailVerified": true,
+      "enabled": true,
+      "firstName": "Alex",
+      "lastName": "Rivera",
+      "credentials": [
+        { "type": "password", "value": "SkillBridge123!", "temporary": false }
+      ],
+      "realmRoles": ["industry"]
+    },
+    {
+      "username": "dr.elena.chen",
+      "email": "elena.chen@stateuniversity.edu",
+      "emailVerified": true,
+      "enabled": true,
+      "firstName": "Elena",
+      "lastName": "Chen",
+      "credentials": [
+        { "type": "password", "value": "SkillBridge123!", "temporary": false }
+      ],
+      "realmRoles": ["academician"]
+    },
+    {
+      "username": "dean.marcus.cole",
+      "email": "marcus.cole@stateuniversity.edu",
+      "emailVerified": true,
+      "enabled": true,
+      "firstName": "Marcus",
+      "lastName": "Cole",
+      "credentials": [
+        { "type": "password", "value": "SkillBridge123!", "temporary": false }
+      ],
+      "realmRoles": ["institution"]
+    }
+  ]
+}

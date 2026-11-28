@@ -14,8 +14,11 @@ describe('Backend Default-Deny Auth & RBAC', () => {
       '/api/jobs/mine',
       '/api/courses',
       '/api/analytics/institution',
+      '/api/analytics/benchmarking',
       '/api/analytics/industry',
+      '/api/integrations',
       '/api/notifications',
+      '/api/admin/system-health',
       '/api/admin/audit-logs',
     ];
 

@@ -1,5 +1,7 @@
+import fs from 'node:fs/promises';
 import { Router } from 'express';
 import { z } from 'zod';
+import { config } from '../config.js';
 import { query } from '../db/pool.js';
 import { requireActiveAccount, requireAuth, requireRole } from '../middleware/auth.js';
 import { recordAuditLog } from '../services/audit.js';
@@ -113,4 +115,50 @@ adminRouter.get('/audit-logs', async (_req, res) => {
      LIMIT 100`,
   );
   res.json({ auditLogs: rows.rows });
+});
+
+adminRouter.get('/system-health', async (_req, res) => {
+  const dbStart = Date.now();
+  let dbStatus = 'healthy';
+  try {
+    await query('SELECT 1');
+  } catch {
+    dbStatus = 'degraded';
+  }
+  const dbLatencyMs = Date.now() - dbStart;
+
+  let aiHealth: { status: string; model_version?: string } = { status: 'unreachable' };
+  try {
+    const aiRes = await fetch(`${config.aiServiceUrl}/health`, { signal: AbortSignal.timeout(2500) });
+    if (aiRes.ok) {
+      aiHealth = (await aiRes.json()) as { status: string; model_version?: string };
+    }
+  } catch {
+    aiHealth = { status: 'unreachable' };
+  }
+
+  let storageWritable = true;
+  try {
+    await fs.mkdir(config.uploadDir, { recursive: true });
+    await fs.access(config.uploadDir);
+  } catch {
+    storageWritable = false;
+  }
+
+  const [pendingRolesRes, pendingDocsRes, auditCountRes] = await Promise.all([
+    query<{ cnt: number }>("SELECT count(*)::int AS cnt FROM user_roles WHERE approval_status = 'pending'"),
+    query<{ cnt: number }>("SELECT count(*)::int AS cnt FROM documents WHERE verification_status = 'pending'"),
+    query<{ cnt: number }>('SELECT count(*)::int AS cnt FROM audit_logs'),
+  ]);
+
+  res.json({
+    database: { status: dbStatus, latencyMs: dbLatencyMs },
+    aiService: aiHealth,
+    storage: { writable: storageWritable, path: config.uploadDir },
+    governance: {
+      pendingRoleApprovals: pendingRolesRes.rows[0]?.cnt ?? 0,
+      pendingDocumentVerifications: pendingDocsRes.rows[0]?.cnt ?? 0,
+      totalAuditEvents: auditCountRes.rows[0]?.cnt ?? 0,
+    },
+  });
 });

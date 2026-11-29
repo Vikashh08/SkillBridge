@@ -6,6 +6,10 @@ export interface AuthUser {
   fullName: string;
   status: 'pending_verification' | 'active' | 'suspended';
   onboardingCompleted: boolean;
+  emailVerified?: boolean;
+  mfaEnabled?: boolean;
+  sessionId?: string;
+  permissions?: string[];
   activeRole: UserRole;
   organizationId: string | null;
   roles: Array<{

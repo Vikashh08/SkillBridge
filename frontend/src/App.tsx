@@ -3,11 +3,15 @@ import { BrowserRouter, Navigate, Route, Routes } from 'react-router-dom';
 import { AuthProvider, useAuth } from './context/AuthContext';
 import { LandingPage } from './pages/LandingPage';
 import {
+  ForgotPasswordPage,
   LoginPage,
   OnboardingPage,
   PendingVerificationPage,
   RegisterPage,
+  ResetPasswordPage,
+  VerifyEmailPage,
 } from './pages/AuthPages';
+import { SecuritySettingsPage } from './pages/SecuritySettingsPage';
 import { TaxonomyExplorerPage } from './pages/TaxonomyExplorerPage';
 import { NotificationsPage } from './pages/NotificationsPage';
 import { StudentOverviewPage } from './pages/student/StudentOverviewPage';
@@ -63,6 +67,9 @@ export function App() {
           <Route path="/" element={<LandingPage />} />
           <Route path="/login" element={<LoginPage />} />
           <Route path="/register" element={<RegisterPage />} />
+          <Route path="/verify-email" element={<VerifyEmailPage />} />
+          <Route path="/forgot-password" element={<ForgotPasswordPage />} />
+          <Route path="/reset-password" element={<ResetPasswordPage />} />
           <Route path="/onboarding" element={<OnboardingPage />} />
           <Route path="/pending-verification" element={<PendingVerificationPage />} />
           <Route path="/dashboard" element={<DashboardRedirect />} />
@@ -80,6 +87,14 @@ export function App() {
             element={
               <ProtectedRoute>
                 <NotificationsPage />
+              </ProtectedRoute>
+            }
+          />
+          <Route
+            path="/settings/security"
+            element={
+              <ProtectedRoute>
+                <SecuritySettingsPage />
               </ProtectedRoute>
             }
           />

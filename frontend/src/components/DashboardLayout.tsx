@@ -10,6 +10,7 @@ import {
   GraduationCap,
   Layers,
   LayoutDashboard,
+  Lock,
   LogOut,
   Map,
   ShieldCheck,
@@ -137,6 +138,19 @@ export function DashboardLayout({
                 {unreadCount}
               </span>
             )}
+          </NavLink>
+          <NavLink
+            to="/settings/security"
+            className={({ isActive }) =>
+              `flex items-center gap-3 px-3 py-2.5 rounded-lg text-sm font-medium transition-colors ${
+                isActive
+                  ? 'bg-[#2767B5] text-white shadow-sm'
+                  : 'text-slate-300 hover:bg-white/10 hover:text-white'
+              }`
+            }
+          >
+            <Lock className="h-4 w-4" />
+            <span>Security &amp; Sessions</span>
           </NavLink>
         </nav>
 

@@ -1,6 +1,7 @@
 import { fileURLToPath } from 'node:url';
 import { pool } from './pool.js';
 import { ONET_OCCUPATIONS, ONET_SKILLS, ONET_TAXONOMY_VERSION } from './onet-data.js';
+import { hashPassword } from '../services/security.js';
 
 export async function seedDatabase(): Promise<void> {
   const client = await pool.connect();
@@ -123,7 +124,8 @@ export async function seedDatabase(): Promise<void> {
       'datapulse.ai',
     );
 
-    // 4. Seed users + roles matching Keycloak realm
+    // 4. Seed users + roles matching Keycloak realm + default scrypt password hash
+    const defaultDemoPasswordHash = await hashPassword('SkillBridge123!');
     const ensureUser = async (
       email: string,
       fullName: string,
@@ -138,12 +140,19 @@ export async function seedDatabase(): Promise<void> {
       let userId: string;
       if (existing.rowCount && existing.rowCount > 0) {
         userId = existing.rows[0].id;
+        await client.query(
+          `UPDATE users
+           SET password_hash = COALESCE(password_hash, $1),
+               email_verified_at = COALESCE(email_verified_at, NOW())
+           WHERE id = $2`,
+          [defaultDemoPasswordHash, userId],
+        );
       } else {
         const res = await client.query<{ id: string }>(
-          `INSERT INTO users (email, full_name, identity_provider_id, status, onboarding_completed)
-           VALUES ($1, $2, $3, 'active', TRUE)
+          `INSERT INTO users (email, full_name, identity_provider_id, password_hash, email_verified_at, status, onboarding_completed)
+           VALUES ($1, $2, $3, $4, NOW(), 'active', TRUE)
            RETURNING id`,
-          [email, fullName, idpId],
+          [email, fullName, idpId, defaultDemoPasswordHash],
         );
         userId = res.rows[0].id;
       }

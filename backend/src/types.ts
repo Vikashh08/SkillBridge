@@ -17,7 +17,11 @@ export interface AuthUser {
   fullName: string;
   status: AccountStatus;
   onboardingCompleted: boolean;
+  emailVerified: boolean;
+  mfaEnabled: boolean;
   activeRole: UserRole;
   organizationId: string | null;
+  sessionId?: string;
+  permissions: string[];
   roles: RoleAssignment[];
 }

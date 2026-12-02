@@ -121,6 +121,7 @@ async function run() {
         location: 'Punjab, India',
         githubUrl: 'https://github.com/rahul-test',
         headline: 'B.Tech CS · Python, React & PostgreSQL',
+        careerGoals: 'Full-Stack Developer building resilient cloud APIs',
       }),
     },
     rahulToken,
@@ -161,6 +162,16 @@ async function run() {
   );
   assert.equal(addedSkill.status, 201);
   assert.ok(Array.isArray(addedSkill.json.relatedSuggestions), 'Expected relatedSuggestions');
+  await req(
+    '/api/students/me/skills',
+    { method: 'POST', body: JSON.stringify({ skillId: onetSkills[1].id, proficiency: 'intermediate', experienceMonths: 6 }) },
+    rahulToken,
+  );
+  await req(
+    '/api/students/me/skills',
+    { method: 'POST', body: JSON.stringify({ skillId: onetSkills[2].id, proficiency: 'advanced', experienceMonths: 12 }) },
+    rahulToken,
+  );
 
   const projRes = await req(
     '/api/students/me/projects',
@@ -247,6 +258,66 @@ async function run() {
   const dash = await req('/api/students/me/dashboard', {}, rahulToken);
   assert.equal(dash.status, 200);
   assert.ok(((dash.json.metrics as { profileCompletionPct: number }).profileCompletionPct) >= 80);
+  assert.ok(Boolean(dash.json.roleReadiness), 'Expected roleReadiness on dashboard');
+
+  // Verify extended 10-subsection endpoints
+  const previewRes = await req('/api/students/me/profile-preview', {}, rahulToken);
+  assert.equal(previewRes.status, 200);
+
+  const dupCert = await req(
+    '/api/students/me/certifications',
+    {
+      method: 'POST',
+      body: JSON.stringify({
+        title: 'Database Systems Certificate',
+        issuingOrganization: 'OpenCourse',
+        credentialId: 'DB-101',
+      }),
+    },
+    rahulToken,
+  );
+  assert.equal(dupCert.status, 409, 'Duplicate cert should return 409');
+
+  const sportsAch = await req(
+    '/api/students/me/achievements',
+    {
+      method: 'POST',
+      body: JSON.stringify({ title: 'Inter-College Varsity Athletics', category: 'sports' }),
+    },
+    rahulToken,
+  );
+  assert.equal(sportsAch.status, 201);
+
+  const aiDesc = await req(
+    '/api/students/me/projects/ai-description',
+    { method: 'POST', body: JSON.stringify({ title: 'SkillBridge', technologies: ['React', 'Node.js'] }) },
+    rahulToken,
+  );
+  assert.equal(aiDesc.status, 200);
+
+  const ghImport = await req(
+    '/api/students/me/projects/github-import',
+    { method: 'POST', body: JSON.stringify({ repoUrl: 'https://github.com/example/react-node-portal' }) },
+    rahulToken,
+  );
+  assert.equal(ghImport.status, 200);
+
+  const explorer = await req('/api/students/me/career-explorer', {}, rahulToken);
+  assert.equal(explorer.status, 200);
+  assert.ok(((explorer.json.recommendations as unknown[]) ?? []).length > 0);
+
+  const verSummary = await req('/api/students/me/verification', {}, rahulToken);
+  assert.equal(verSummary.status, 200);
+
+  const asmtGet = await req(`/api/students/me/assessments/${onetSkills[0].id}`, {}, rahulToken);
+  assert.equal(asmtGet.status, 200);
+  const asmtPost = await req(
+    `/api/students/me/assessments/${onetSkills[0].id}`,
+    { method: 'POST', body: JSON.stringify({ answers: { q1: 0, q2: 1, q3: 0 } }) },
+    rahulToken,
+  );
+  assert.equal(asmtPost.status, 201);
+  assert.equal(asmtPost.json.passed, true);
 
   console.log('5. Testing Password Reset & Session Revocation...');
   const forgot = await req('/api/auth/forgot-password', {

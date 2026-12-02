@@ -676,6 +676,77 @@ export async function seedDatabase(): Promise<void> {
       );
     }
 
+    // 11. Seed Section 2 Student Portal records for Maya Patel
+    await client.query(
+      `UPDATE student_profiles
+       SET location = COALESCE(location, 'Austin, TX'),
+           linkedin_url = COALESCE(linkedin_url, 'https://linkedin.com/in/mayapatel-dev'),
+           github_url = COALESCE(github_url, 'https://github.com/mayapatel-dev'),
+           portfolio_url = COALESCE(portfolio_url, 'https://mayapatel.dev')
+       WHERE user_id = $1`,
+      [studentId],
+    );
+
+    const existingEdu = await client.query('SELECT 1 FROM education_records WHERE student_id = $1 LIMIT 1', [studentId]);
+    if (!existingEdu.rowCount) {
+      await client.query(
+        `INSERT INTO education_records (student_id, institution_name, degree, branch, start_year, graduation_year, current_semester, cgpa)
+         VALUES ($1, 'State University of Technology', 'B.S. in Computer Science', 'Software Engineering', 2023, 2027, 7, 8.75)`,
+        [studentId],
+      );
+    }
+
+    const existingProj = await client.query('SELECT 1 FROM student_projects WHERE student_id = $1 LIMIT 1', [studentId]);
+    if (!existingProj.rowCount) {
+      const p1 = await client.query<{ id: string }>(
+        `INSERT INTO student_projects (student_id, title, category, description, github_url, live_url, individual_contribution, outcome, visibility)
+         VALUES ($1, 'Campus Transit Live Tracker', 'Full-Stack Web',
+                 'Full-stack React + Node.js application tracking shuttle routes with PostgreSQL queries.',
+                 'https://github.com/example/campus-transit', 'https://transit.stateuniversity.edu',
+                 'Designed PostgreSQL schema, REST endpoints, and React UI.', 'Used by 450+ students during spring pilot.', 'recruiters')
+         RETURNING id`,
+        [studentId],
+      );
+      const progId = skillIdByExternalId.get('2.B.3.e');
+      const dbId = skillIdByExternalId.get('4.A.2.a.4');
+      const uiId = skillIdByExternalId.get('4.A.2.b.2');
+      for (const sid of [progId, dbId, uiId]) {
+        if (sid) {
+          await client.query('INSERT INTO project_skills (project_id, skill_id) VALUES ($1, $2) ON CONFLICT DO NOTHING', [p1.rows[0].id, sid]);
+          await client.query(
+            `INSERT INTO skill_evidence (student_id, skill_id, evidence_type, reference_id, reference_title, reference_url, verified_status)
+             VALUES ($1, $2, 'project', $3, 'Campus Transit Live Tracker', 'https://github.com/example/campus-transit', 'evidence_attached')`,
+            [studentId, sid, p1.rows[0].id],
+          );
+        }
+      }
+    }
+
+    const existingCert = await client.query('SELECT 1 FROM student_certifications WHERE student_id = $1 LIMIT 1', [studentId]);
+    if (!existingCert.rowCount) {
+      await client.query(
+        `INSERT INTO student_certifications (student_id, title, issuing_organization, issue_date, credential_id, credential_url, verification_status)
+         VALUES ($1, 'PostgreSQL Relational Modeling & Query Tuning', 'PostgreSQL Training Group', CURRENT_DATE - INTERVAL '90 days', 'PG-2026-8812', 'https://example.edu/verify/PG-2026-8812', 'verified')`,
+        [studentId],
+      );
+    }
+
+    const existingAch = await client.query('SELECT 1 FROM student_achievements WHERE student_id = $1 LIMIT 1', [studentId]);
+    if (!existingAch.rowCount) {
+      await client.query(
+        `INSERT INTO student_achievements (student_id, title, category, organizer, achieved_date, description)
+         VALUES ($1, 'Top 5 Finalist — State University Annual Hackathon', 'hackathon', 'State University CS Society', CURRENT_DATE - INTERVAL '60 days', 'Built StudyGroup Matcher in 24 hours with accessible Tailwind UI.')`,
+        [studentId],
+      );
+    }
+
+    await client.query(
+      `INSERT INTO career_preferences (student_id, target_roles, preferred_industries, preferred_locations, work_preference, employment_types)
+       VALUES ($1, ARRAY['Full-Stack Software Engineer', 'Backend Developer'], ARRAY['Cloud & Enterprise Software', 'FinTech'], ARRAY['Austin, TX', 'Remote'], 'hybrid', ARRAY['Internship', 'Full-Time'])
+       ON CONFLICT (student_id) DO NOTHING`,
+      [studentId],
+    );
+
     await client.query('COMMIT');
     console.log('Seed data applied successfully.');
   } catch (err) {

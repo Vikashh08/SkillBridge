@@ -16,7 +16,14 @@ import { TaxonomyExplorerPage } from './pages/TaxonomyExplorerPage';
 import { NotificationsPage } from './pages/NotificationsPage';
 import { StudentOverviewPage } from './pages/student/StudentOverviewPage';
 import { StudentProfilePage } from './pages/student/StudentProfilePage';
+import { AcademicDetailsPage } from './pages/student/AcademicDetailsPage';
 import { StudentSkillsPage } from './pages/student/StudentSkillsPage';
+import { ResumeManagementPage } from './pages/student/ResumeManagementPage';
+import { ProjectPortfolioPage } from './pages/student/ProjectPortfolioPage';
+import { CertificationsPage } from './pages/student/CertificationsPage';
+import { AchievementsPage } from './pages/student/AchievementsPage';
+import { CareerPreferencesPage } from './pages/student/CareerPreferencesPage';
+import { SkillVerificationPage } from './pages/student/SkillVerificationPage';
 import { StudentPortfolioPage } from './pages/student/StudentPortfolioPage';
 import { StudentSkillGapPage } from './pages/student/StudentSkillGapPage';
 import { StudentJobsPage } from './pages/student/StudentJobsPage';
@@ -99,7 +106,7 @@ export function App() {
             }
           />
 
-          {/* Student Routes */}
+          {/* Student Routes (All 10 Exact Subsections + AI Tools) */}
           <Route
             path="/student"
             element={
@@ -117,10 +124,66 @@ export function App() {
             }
           />
           <Route
+            path="/student/academics"
+            element={
+              <ProtectedRoute allowedRoles={['student']}>
+                <AcademicDetailsPage />
+              </ProtectedRoute>
+            }
+          />
+          <Route
             path="/student/skills"
             element={
               <ProtectedRoute allowedRoles={['student']}>
                 <StudentSkillsPage />
+              </ProtectedRoute>
+            }
+          />
+          <Route
+            path="/student/resumes"
+            element={
+              <ProtectedRoute allowedRoles={['student']}>
+                <ResumeManagementPage />
+              </ProtectedRoute>
+            }
+          />
+          <Route
+            path="/student/projects"
+            element={
+              <ProtectedRoute allowedRoles={['student']}>
+                <ProjectPortfolioPage />
+              </ProtectedRoute>
+            }
+          />
+          <Route
+            path="/student/certifications"
+            element={
+              <ProtectedRoute allowedRoles={['student']}>
+                <CertificationsPage />
+              </ProtectedRoute>
+            }
+          />
+          <Route
+            path="/student/achievements"
+            element={
+              <ProtectedRoute allowedRoles={['student']}>
+                <AchievementsPage />
+              </ProtectedRoute>
+            }
+          />
+          <Route
+            path="/student/career-preferences"
+            element={
+              <ProtectedRoute allowedRoles={['student']}>
+                <CareerPreferencesPage />
+              </ProtectedRoute>
+            }
+          />
+          <Route
+            path="/student/verification"
+            element={
+              <ProtectedRoute allowedRoles={['student']}>
+                <SkillVerificationPage />
               </ProtectedRoute>
             }
           />

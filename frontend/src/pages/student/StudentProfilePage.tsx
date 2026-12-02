@@ -1,5 +1,5 @@
 import React, { useCallback, useEffect, useState } from 'react';
-import { GraduationCap, Plus, Save, Target, Trash2 } from 'lucide-react';
+import { GraduationCap, Plus, Printer, Save, Target, Trash2 } from 'lucide-react';
 import { apiRequest } from '../../api/client';
 import { DashboardLayout } from '../../components/DashboardLayout';
 
@@ -327,12 +327,21 @@ export function StudentProfilePage() {
             </select>
           </div>
 
-          <button
-            type="submit"
-            className="inline-flex items-center gap-2 rounded-lg bg-[#2767B5] hover:bg-blue-600 px-5 py-2.5 text-sm font-semibold text-white"
-          >
-            <Save className="h-4 w-4" /> Save Profile
-          </button>
+          <div className="flex flex-wrap gap-3">
+            <button
+              type="submit"
+              className="inline-flex items-center gap-2 rounded-lg bg-[#2767B5] hover:bg-blue-600 px-5 py-2.5 text-sm font-semibold text-white"
+            >
+              <Save className="h-4 w-4" /> Save Profile
+            </button>
+            <button
+              type="button"
+              onClick={() => window.print()}
+              className="inline-flex items-center gap-2 rounded-lg border border-slate-300 bg-white hover:bg-slate-50 px-4 py-2.5 text-sm font-semibold text-[#12203A]"
+            >
+              <Printer className="h-4 w-4" /> Preview / Export PDF
+            </button>
+          </div>
         </form>
 
         {/* Right Column: Academic Records + Career Preferences */}

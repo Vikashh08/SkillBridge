@@ -4,6 +4,11 @@ import { query } from '../db/pool.js';
 import { requireActiveAccount, requireAuth, requireRole } from '../middleware/auth.js';
 import { suggestRelatedSkillsWithAI } from '../services/aiClient.js';
 import { recordAuditLog } from '../services/audit.js';
+import {
+  deleteOwnedDocument,
+  documentUploadMiddleware,
+  storeValidatedDocument,
+} from '../services/documentPipeline.js';
 
 export const studentsRouter = Router();
 
@@ -99,13 +104,13 @@ async function handleProfileUpdate(req: Request, res: Response): Promise<void> {
        user_id, education, department, program, graduation_year, interests,
        career_goals, headline, portfolio_visibility, location, linkedin_url, github_url, portfolio_url
      )
-     VALUES ($1, $2, $3, $4, $5, COALESCE($6, '{}'), $7, $8, COALESCE($9, 'applied_recruiters'), $10, $11, $12, $13)
+     VALUES ($1, $2, $3, $4, $5, COALESCE($6::text[], '{}'::text[]), $7, $8, COALESCE($9, 'applied_recruiters'), $10, $11, $12, $13)
      ON CONFLICT (user_id) DO UPDATE SET
        education = COALESCE(EXCLUDED.education, student_profiles.education),
        department = COALESCE(EXCLUDED.department, student_profiles.department),
        program = COALESCE(EXCLUDED.program, student_profiles.program),
        graduation_year = COALESCE(EXCLUDED.graduation_year, student_profiles.graduation_year),
-       interests = COALESCE($6, student_profiles.interests),
+       interests = COALESCE($6::text[], student_profiles.interests),
        career_goals = COALESCE(EXCLUDED.career_goals, student_profiles.career_goals),
        headline = COALESCE(EXCLUDED.headline, student_profiles.headline),
        portfolio_visibility = COALESCE($9, student_profiles.portfolio_visibility),
@@ -664,6 +669,55 @@ studentsRouter.put('/me/career-preferences', async (req, res) => {
     ],
   );
   res.json({ preferences: saved.rows[0] });
+});
+
+// Section 2.14 Resume Routes
+studentsRouter.get('/me/resumes', async (req, res) => {
+  const rows = await query(
+    `SELECT id, document_type, original_filename, mime_type, file_size_bytes,
+            verification_status, sha256_digest, created_at
+     FROM documents
+     WHERE owner_id = $1 AND document_type = 'resume'
+     ORDER BY created_at DESC`,
+    [req.authUser!.id],
+  );
+  res.json({ resumes: rows.rows });
+});
+
+studentsRouter.post('/me/resumes', documentUploadMiddleware.single('file'), async (req, res) => {
+  try {
+    if (!req.file) {
+      res.status(400).json({ error: 'Resume file is required' });
+      return;
+    }
+    const result = await storeValidatedDocument({
+      userId: req.authUser!.id,
+      file: req.file,
+      documentType: 'resume',
+      resumeTextOverride: typeof req.body.resumeText === 'string' ? req.body.resumeText : undefined,
+      ipAddress: req.ip,
+    });
+    res.status(201).json(result);
+  } catch (err: unknown) {
+    const status =
+      typeof err === 'object' && err !== null && 'statusCode' in err
+        ? Number((err as { statusCode: number }).statusCode)
+        : 500;
+    res.status(status).json({ error: err instanceof Error ? err.message : 'Resume upload failed' });
+  }
+});
+
+studentsRouter.delete('/me/resumes/:id', async (req, res) => {
+  const ok = await deleteOwnedDocument({
+    documentId: String(req.params.id),
+    userId: req.authUser!.id,
+    ipAddress: req.ip,
+  });
+  if (!ok) {
+    res.status(404).json({ error: 'Resume not found' });
+    return;
+  }
+  res.json({ ok: true });
 });
 
 studentsRouter.get('/me/dashboard', async (req, res) => {

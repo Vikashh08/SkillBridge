@@ -8,6 +8,7 @@ import {
   type JobSkillForMatch,
   type StudentSkillForMatch,
 } from '../services/aiClient.js';
+import { analyzeAndProposeResumeSkills } from '../services/documentPipeline.js';
 
 export const matchesRouter = Router();
 
@@ -362,5 +363,54 @@ matchesRouter.patch(
       [req.authUser!.id, req.params.resourceId, parsed.data.status],
     );
     res.json({ progress: updated.rows[0] });
+  },
+);
+
+matchesRouter.post(
+  '/ai/resume-analysis/:resumeId',
+  requireAuth,
+  requireActiveAccount,
+  requireRole('student'),
+  async (req, res) => {
+    const docRes = await query<{ id: string; extracted_text: string | null }>(
+      `SELECT id, extracted_text FROM documents WHERE id = $1 AND owner_id = $2`,
+      [req.params.resumeId, req.authUser!.id],
+    );
+    if (!docRes.rowCount) {
+      res.status(404).json({ error: 'Resume not found' });
+      return;
+    }
+    const result = await analyzeAndProposeResumeSkills(
+      req.authUser!.id,
+      docRes.rows[0].extracted_text ?? '',
+    );
+    res.json({ resumeId: docRes.rows[0].id, ...result });
+  },
+);
+
+matchesRouter.get(
+  '/ai/resume-analysis/:resumeId',
+  requireAuth,
+  requireActiveAccount,
+  requireRole('student'),
+  async (req, res) => {
+    const docCheck = await query('SELECT 1 FROM documents WHERE id = $1 AND owner_id = $2', [
+      req.params.resumeId,
+      req.authUser!.id,
+    ]);
+    if (!docCheck.rowCount) {
+      res.status(404).json({ error: 'Resume not found' });
+      return;
+    }
+    const rows = await query(
+      `SELECT sm.id, sm.source_text, sm.evidence_span, sm.skill_id,
+              s.name AS skill_name, s.external_id, sm.confidence, sm.review_status, sm.model_version, sm.created_at
+       FROM skill_mappings sm
+       JOIN skills s ON s.id = sm.skill_id
+       WHERE sm.entity_type = 'resume' AND sm.entity_id = $1
+       ORDER BY sm.confidence DESC, sm.created_at DESC`,
+      [req.authUser!.id],
+    );
+    res.json({ resumeId: req.params.resumeId, extractions: rows.rows });
   },
 );

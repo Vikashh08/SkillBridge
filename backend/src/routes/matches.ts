@@ -8,7 +8,8 @@ import {
   type JobSkillForMatch,
   type StudentSkillForMatch,
 } from '../services/aiClient.js';
-import { analyzeAndProposeResumeSkills } from '../services/documentPipeline.js';
+import { analyzeAndProposeResumeSkills, parseResumeSections } from '../services/documentPipeline.js';
+import { detectMissingProfileInfo } from '../services/studentIntelligence.js';
 
 export const matchesRouter = Router();
 
@@ -372,19 +373,28 @@ matchesRouter.post(
   requireActiveAccount,
   requireRole('student'),
   async (req, res) => {
+    const userId = req.authUser!.id;
     const docRes = await query<{ id: string; extracted_text: string | null }>(
       `SELECT id, extracted_text FROM documents WHERE id = $1 AND owner_id = $2`,
-      [req.params.resumeId, req.authUser!.id],
+      [req.params.resumeId, userId],
     );
     if (!docRes.rowCount) {
       res.status(404).json({ error: 'Resume not found' });
       return;
     }
-    const result = await analyzeAndProposeResumeSkills(
-      req.authUser!.id,
-      docRes.rows[0].extracted_text ?? '',
-    );
-    res.json({ resumeId: docRes.rows[0].id, ...result });
+    const [result, missingProfileInfo] = await Promise.all([
+      analyzeAndProposeResumeSkills(
+        userId,
+        docRes.rows[0].extracted_text ?? '',
+        docRes.rows[0].id,
+      ),
+      detectMissingProfileInfo(userId),
+    ]);
+    res.json({
+      resumeId: docRes.rows[0].id,
+      missingProfileInfo,
+      ...result,
+    });
   },
 );
 
@@ -394,23 +404,94 @@ matchesRouter.get(
   requireActiveAccount,
   requireRole('student'),
   async (req, res) => {
-    const docCheck = await query('SELECT 1 FROM documents WHERE id = $1 AND owner_id = $2', [
+    const userId = req.authUser!.id;
+    const docCheck = await query<{
+      id: string;
+      extracted_text: string | null;
+      parsed_sections: unknown;
+    }>('SELECT id, extracted_text, parsed_sections FROM documents WHERE id = $1 AND owner_id = $2', [
       req.params.resumeId,
-      req.authUser!.id,
+      userId,
     ]);
     if (!docCheck.rowCount) {
       res.status(404).json({ error: 'Resume not found' });
       return;
     }
-    const rows = await query(
-      `SELECT sm.id, sm.source_text, sm.evidence_span, sm.skill_id,
-              s.name AS skill_name, s.external_id, sm.confidence, sm.review_status, sm.model_version, sm.created_at
-       FROM skill_mappings sm
-       JOIN skills s ON s.id = sm.skill_id
-       WHERE sm.entity_type = 'resume' AND sm.entity_id = $1
-       ORDER BY sm.confidence DESC, sm.created_at DESC`,
-      [req.authUser!.id],
-    );
-    res.json({ resumeId: req.params.resumeId, extractions: rows.rows });
+    const [rows, missingProfileInfo] = await Promise.all([
+      query<{
+        id: string;
+        source_text: string;
+        evidence_span: string | null;
+        skill_id: string;
+        skill_name: string;
+        category: string;
+        external_id: string;
+        confidence: number;
+        review_status: string;
+        model_version: string;
+        created_at: string;
+      }>(
+        `SELECT sm.id, sm.source_text, sm.evidence_span, sm.skill_id,
+                s.name AS skill_name, s.category, s.external_id, sm.confidence, sm.review_status, sm.model_version, sm.created_at
+         FROM skill_mappings sm
+         JOIN skills s ON s.id = sm.skill_id
+         WHERE sm.entity_type = 'resume' AND sm.entity_id = $1
+         ORDER BY sm.confidence DESC, sm.created_at DESC`,
+        [userId],
+      ),
+      detectMissingProfileInfo(userId),
+    ]);
+
+    const doc = docCheck.rows[0];
+    const parsedSections =
+      doc.parsed_sections ??
+      parseResumeSections(doc.extracted_text ?? '', rows.rows);
+
+    let jobComparison: {
+      jobId: string;
+      jobTitle: string;
+      matchedSkills: string[];
+      missingSkills: string[];
+      readinessPct: number;
+    } | null = null;
+    const jobId = typeof req.query.jobId === 'string' ? req.query.jobId.trim() : '';
+    if (jobId) {
+      const [jobRes, jobSkillsRes] = await Promise.all([
+        query<{ id: string; title: string }>('SELECT id, title FROM jobs WHERE id = $1', [jobId]),
+        query<{ skill_id: string; name: string }>(
+          'SELECT js.skill_id, s.name FROM job_skills js JOIN skills s ON s.id = js.skill_id WHERE js.job_id = $1',
+          [jobId],
+        ),
+      ]);
+      if (jobRes.rowCount) {
+        const resumeSkillSet = new Set(
+          rows.rows.filter((r) => r.review_status !== 'rejected').map((r) => r.skill_id),
+        );
+        const matchedSkills = jobSkillsRes.rows
+          .filter((js) => resumeSkillSet.has(js.skill_id))
+          .map((js) => js.name);
+        const missingSkills = jobSkillsRes.rows
+          .filter((js) => !resumeSkillSet.has(js.skill_id))
+          .map((js) => js.name);
+        const readinessPct = jobSkillsRes.rows.length
+          ? Math.round((matchedSkills.length / jobSkillsRes.rows.length) * 100)
+          : 0;
+        jobComparison = {
+          jobId: jobRes.rows[0].id,
+          jobTitle: jobRes.rows[0].title,
+          matchedSkills,
+          missingSkills,
+          readinessPct,
+        };
+      }
+    }
+
+    res.json({
+      resumeId: req.params.resumeId,
+      extractions: rows.rows,
+      parsedSections,
+      missingProfileInfo,
+      jobComparison,
+    });
   },
 );

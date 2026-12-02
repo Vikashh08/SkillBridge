@@ -116,6 +116,7 @@ portfoliosRouter.post(
         'certificate',
         'project_report',
         'internship_report',
+        'transcript',
       ]);
       const docTypeParsed = docTypeSchema.safeParse(req.body.documentType ?? 'resume');
       if (!docTypeParsed.success) {

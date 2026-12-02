@@ -45,22 +45,94 @@ function extractReadableTextFallback(ext: string, buffer: Buffer): string {
   return matches.join(' ').slice(0, 20000);
 }
 
+export interface ParsedResumeSections {
+  technicalSkills: string[];
+  softSkills: string[];
+  education: string[];
+  projects: string[];
+  workExperience: string[];
+  certifications: string[];
+}
+
+function extractLinesMatching(lines: string[], keywords: RegExp): string[] {
+  const hits: string[] = [];
+  for (const line of lines) {
+    const clean = line.trim().replace(/^[-•*]\s*/, '');
+    if (clean.length >= 4 && clean.length <= 220 && keywords.test(clean)) {
+      if (!hits.includes(clean)) hits.push(clean);
+    }
+    if (hits.length >= 6) break;
+  }
+  return hits;
+}
+
+export function parseResumeSections(
+  extractedText: string,
+  extractedSkills: Array<{ skill_name?: string; name?: string; category?: string }>,
+): ParsedResumeSections {
+  const lines = extractedText
+    .split(/\r?\n|(?<=[.?!])\s+/)
+    .map((l) => l.trim())
+    .filter(Boolean);
+
+  const technicalSkills: string[] = [];
+  const softSkills: string[] = [];
+  for (const sk of extractedSkills) {
+    const label = sk.skill_name ?? sk.name ?? '';
+    if (!label) continue;
+    if (sk.category === 'soft') {
+      if (!softSkills.includes(label)) softSkills.push(label);
+    } else if (!technicalSkills.includes(label)) {
+      technicalSkills.push(label);
+    }
+  }
+
+  return {
+    technicalSkills,
+    softSkills,
+    education: extractLinesMatching(
+      lines,
+      /\b(b\.?tech|b\.?e\.?|b\.?s\.?|m\.?tech|m\.?s\.?|bachelor|master|university|college|institute|cgpa|gpa|semester)\b/i,
+    ),
+    projects: extractLinesMatching(
+      lines,
+      /\b(project|built|developed|platform|application|system|dashboard|api|capstone|spixo|portal)\b/i,
+    ),
+    workExperience: extractLinesMatching(
+      lines,
+      /\b(intern|internship|engineer|developer|worked|experience|collaborated|deployed|maintained)\b/i,
+    ),
+    certifications: extractLinesMatching(
+      lines,
+      /\b(certif|aws|azure|google cloud|coursera|udemy|nptel|oracle|microsoft|badge|credential)\b/i,
+    ),
+  };
+}
+
 export async function analyzeAndProposeResumeSkills(
   userId: string,
   extractedText: string,
+  resumeId?: string,
 ) {
   if (!extractedText.trim()) {
-    return { modelVersion: 'none', proposedSkills: [] };
+    return {
+      modelVersion: 'none',
+      proposedSkills: [],
+      parsedSections: parseResumeSections('', []),
+    };
   }
   const taxonomyRes = await query<{
     id: string;
     external_id: string;
     name: string;
+    category: string;
     description: string;
     aliases: string[];
-  }>('SELECT id, external_id, name, description, aliases FROM skills');
+  }>('SELECT id, external_id, name, category, description, aliases FROM skills');
 
+  const categoryBySkillId = new Map(taxonomyRes.rows.map((s) => [s.id, s.category]));
   const aiResult = await extractSkillsWithAI(extractedText, taxonomyRes.rows);
+
   for (const extItem of aiResult.extractions) {
     const existing = await query(
       `SELECT 1 FROM skill_mappings
@@ -82,17 +154,36 @@ export async function analyzeAndProposeResumeSkills(
       );
     }
   }
+
+  const enrichedSkills = aiResult.extractions.map((item) => ({
+    ...item,
+    category: categoryBySkillId.get(item.skill_id) ?? 'technical',
+  }));
+  const parsedSections = parseResumeSections(extractedText, enrichedSkills);
+
+  if (resumeId) {
+    await query('UPDATE documents SET parsed_sections = $1::jsonb WHERE id = $2 AND owner_id = $3', [
+      JSON.stringify(parsedSections),
+      resumeId,
+      userId,
+    ]);
+  }
+
   return {
     modelVersion: aiResult.model_version,
-    proposedSkills: aiResult.extractions,
+    proposedSkills: enrichedSkills,
+    parsedSections,
   };
 }
 
 export async function storeValidatedDocument(input: {
   userId: string;
   file: Express.Multer.File;
-  documentType: 'resume' | 'certificate' | 'project_report' | 'internship_report';
+  documentType: 'resume' | 'certificate' | 'project_report' | 'internship_report' | 'transcript';
   resumeTextOverride?: string;
+  versionLabel?: string;
+  targetRole?: string;
+  isPrimary?: boolean;
   ipAddress?: string;
 }) {
   const ext = path.extname(input.file.originalname).toLowerCase();
@@ -119,11 +210,22 @@ export async function storeValidatedDocument(input: {
       extractReadableTextFallback(ext, input.file.buffer);
   }
 
+  if (input.documentType === 'resume' && input.isPrimary) {
+    await query(
+      `UPDATE documents SET is_primary = FALSE WHERE owner_id = $1 AND document_type = 'resume'`,
+      [input.userId],
+    );
+  }
+
   const sha256Digest = crypto.createHash('sha256').update(input.file.buffer).digest('hex');
   const inserted = await query<{ id: string }>(
-    `INSERT INTO documents (owner_id, document_type, original_filename, storage_key, mime_type, file_size_bytes, extracted_text, sha256_digest)
-     VALUES ($1, $2, $3, $4, $5, $6, $7, $8)
-     RETURNING id, document_type, original_filename, mime_type, file_size_bytes, verification_status, visibility, sha256_digest, created_at`,
+    `INSERT INTO documents (
+       owner_id, document_type, original_filename, storage_key, mime_type, file_size_bytes,
+       extracted_text, sha256_digest, version_label, target_role, is_primary
+     )
+     VALUES ($1, $2, $3, $4, $5, $6, $7, $8, $9, $10, $11)
+     RETURNING id, document_type, original_filename, mime_type, file_size_bytes,
+               verification_status, visibility, sha256_digest, version_label, target_role, is_primary, created_at`,
     [
       input.userId,
       input.documentType,
@@ -133,13 +235,22 @@ export async function storeValidatedDocument(input: {
       input.file.size,
       extractedText,
       sha256Digest,
+      input.versionLabel?.trim() || null,
+      input.targetRole?.trim() || null,
+      Boolean(input.isPrimary),
     ],
   );
 
   let proposedSkills: unknown[] = [];
+  let parsedSections: ParsedResumeSections | null = null;
   if (input.documentType === 'resume') {
-    const analysis = await analyzeAndProposeResumeSkills(input.userId, extractedText);
+    const analysis = await analyzeAndProposeResumeSkills(
+      input.userId,
+      extractedText,
+      inserted.rows[0].id,
+    );
     proposedSkills = analysis.proposedSkills;
+    parsedSections = analysis.parsedSections;
   }
 
   await recordAuditLog({
@@ -153,8 +264,9 @@ export async function storeValidatedDocument(input: {
   });
 
   return {
-    document: inserted.rows[0],
+    document: { ...inserted.rows[0], parsed_sections: parsedSections },
     proposedSkills,
+    parsedSections,
   };
 }
 

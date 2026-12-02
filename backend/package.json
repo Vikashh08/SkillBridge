@@ -11,7 +11,8 @@
     "seed": "tsx src/db/seed.ts",
     "onet:import": "tsx src/db/import-onet.ts",
     "typecheck": "tsc --noEmit",
-    "test": "vitest run"
+    "test": "vitest run",
+    "test:e2e": "tsx src/tests/e2e_flow.ts"
   },
   "dependencies": {
     "cookie-parser": "^1.4.7",

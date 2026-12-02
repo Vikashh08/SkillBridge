@@ -533,6 +533,14 @@ authRouter.post('/login', async (req, res) => {
     res.status(403).json({ error: 'Account is suspended. Contact your institution administrator.' });
     return;
   }
+  if (!userRes.rows[0].email_verified_at) {
+    await recordAttempt(false, 'email_not_verified');
+    res.status(403).json({
+      error: 'Please verify your email address before signing in.',
+      code: 'EMAIL_NOT_VERIFIED',
+    });
+    return;
+  }
 
   // Optional TOTP MFA check
   const mfaRes = await query<{

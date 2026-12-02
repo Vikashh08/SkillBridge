@@ -7,7 +7,7 @@ import { z } from 'zod';
 import { config } from '../config.js';
 import { query } from '../db/pool.js';
 import { requireActiveAccount, requireAuth, requireRole } from '../middleware/auth.js';
-import { extractSkillsWithAI } from '../services/aiClient.js';
+import { extractDocumentTextWithAI, extractSkillsWithAI } from '../services/aiClient.js';
 import { recordAuditLog } from '../services/audit.js';
 import { createNotification } from '../services/notifications.js';
 
@@ -18,12 +18,21 @@ const upload = multer({
   limits: { fileSize: config.maxUploadBytes },
 });
 
-const ALLOWED_MIME = new Set(['application/pdf', 'text/plain', 'text/markdown']);
-const ALLOWED_EXT = new Set(['.pdf', '.txt', '.md']);
+const ALLOWED_MIME = new Set([
+  'application/pdf',
+  'text/plain',
+  'text/markdown',
+  'application/vnd.openxmlformats-officedocument.wordprocessingml.document',
+]);
+const ALLOWED_EXT = new Set(['.pdf', '.txt', '.md', '.docx']);
 
 function isValidMagicBytes(ext: string, buffer: Buffer): boolean {
   if (ext === '.pdf') {
     return buffer.subarray(0, 5).toString('ascii') === '%PDF-';
+  }
+  if (ext === '.docx') {
+    // ZIP container header PK\x03\x04
+    return buffer.length >= 4 && buffer[0] === 0x50 && buffer[1] === 0x4b && buffer[2] === 0x03 && buffer[3] === 0x04;
   }
   // For .txt / .md ensure no null bytes (binary payload rejection)
   return !buffer.includes(0);
@@ -149,7 +158,7 @@ portfoliosRouter.post(
 
       const ext = path.extname(file.originalname).toLowerCase();
       if (!ALLOWED_EXT.has(ext) || !ALLOWED_MIME.has(file.mimetype)) {
-        res.status(400).json({ error: 'Only PDF, TXT, and Markdown files are allowed' });
+        res.status(400).json({ error: 'Only PDF, DOCX, TXT, and Markdown files are allowed' });
         return;
       }
 
@@ -163,10 +172,15 @@ portfoliosRouter.post(
       const destination = path.join(config.uploadDir, safeStorageKey);
       await fs.writeFile(destination, file.buffer);
 
-      const extractedText =
+      let extractedText =
         typeof req.body.resumeText === 'string' && req.body.resumeText.trim().length > 0
           ? req.body.resumeText.trim()
-          : extractReadableText(ext, file.buffer);
+          : '';
+      if (!extractedText) {
+        extractedText =
+          (await extractDocumentTextWithAI(file.originalname, file.buffer)) ??
+          extractReadableText(ext, file.buffer);
+      }
 
       const sha256Digest = crypto.createHash('sha256').update(file.buffer).digest('hex');
       const userId = req.authUser!.id;
@@ -240,6 +254,37 @@ portfoliosRouter.post(
       console.error('Upload error:', err);
       res.status(500).json({ error: 'Document upload failed' });
     }
+  },
+);
+
+portfoliosRouter.delete(
+  '/me/documents/:id',
+  requireAuth,
+  requireActiveAccount,
+  requireRole('student'),
+  async (req, res) => {
+    const deleted = await query<{ id: string; storage_key: string; original_filename: string }>(
+      'DELETE FROM documents WHERE id = $1 AND owner_id = $2 RETURNING id, storage_key, original_filename',
+      [req.params.id, req.authUser!.id],
+    );
+    if (!deleted.rowCount) {
+      res.status(404).json({ error: 'Document not found' });
+      return;
+    }
+
+    const filePath = path.join(config.uploadDir, path.basename(deleted.rows[0].storage_key));
+    await fs.unlink(filePath).catch(() => {});
+
+    await recordAuditLog({
+      actorId: req.authUser!.id,
+      actorRole: 'student',
+      action: 'DOCUMENT_DELETED',
+      resourceType: 'document',
+      resourceId: String(req.params.id),
+      metadata: { filename: deleted.rows[0].original_filename },
+      ipAddress: req.ip,
+    });
+    res.json({ ok: true });
   },
 );
 

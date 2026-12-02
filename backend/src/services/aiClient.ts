@@ -351,3 +351,68 @@ export async function recommendLearningPathWithAI(payload: {
     return { model_version: 'ts-roadmap-fallback-v1', steps };
   }
 }
+
+export async function extractDocumentTextWithAI(
+  filename: string,
+  buffer: Buffer,
+): Promise<string | null> {
+  try {
+    const res = await fetch(`${config.aiServiceUrl}/extract-document-text`, {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({
+        filename,
+        content_base64: buffer.toString('base64'),
+      }),
+      signal: AbortSignal.timeout(8000),
+    });
+    if (!res.ok) return null;
+    const data = (await res.json()) as { text?: string };
+    return data.text?.trim() ? data.text : null;
+  } catch {
+    return null;
+  }
+}
+
+export interface RelatedSkillSuggestion {
+  skill_id: string;
+  external_id: string;
+  name: string;
+  similarity: number;
+  reason: string;
+}
+
+export async function suggestRelatedSkillsWithAI(
+  skillId: string,
+  existingSkillIds: string[],
+  taxonomy: CanonicalSkillInput[],
+): Promise<RelatedSkillSuggestion[]> {
+  try {
+    const res = await fetch(`${config.aiServiceUrl}/suggest-related-skills`, {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({
+        skill_id: skillId,
+        existing_skill_ids: existingSkillIds,
+        taxonomy,
+        limit: 4,
+      }),
+      signal: AbortSignal.timeout(4000),
+    });
+    if (!res.ok) throw new Error('AI suggestion error');
+    const data = (await res.json()) as { suggestions?: RelatedSkillSuggestion[] };
+    return data.suggestions ?? [];
+  } catch {
+    const excluded = new Set([...existingSkillIds, skillId]);
+    return taxonomy
+      .filter((t) => !excluded.has(t.id))
+      .slice(0, 3)
+      .map((t) => ({
+        skill_id: t.id,
+        external_id: t.external_id,
+        name: t.name,
+        similarity: 0.5,
+        reason: 'Suggested O*NET taxonomy skill',
+      }));
+  }
+}

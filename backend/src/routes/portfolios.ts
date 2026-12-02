@@ -1,52 +1,19 @@
-import crypto from 'node:crypto';
 import fs from 'node:fs/promises';
 import path from 'node:path';
 import { Router } from 'express';
-import multer from 'multer';
 import { z } from 'zod';
 import { config } from '../config.js';
 import { query } from '../db/pool.js';
 import { requireActiveAccount, requireAuth, requireRole } from '../middleware/auth.js';
-import { extractDocumentTextWithAI, extractSkillsWithAI } from '../services/aiClient.js';
 import { recordAuditLog } from '../services/audit.js';
+import {
+  deleteOwnedDocument,
+  documentUploadMiddleware,
+  storeValidatedDocument,
+} from '../services/documentPipeline.js';
 import { createNotification } from '../services/notifications.js';
 
 export const portfoliosRouter = Router();
-
-const upload = multer({
-  storage: multer.memoryStorage(),
-  limits: { fileSize: config.maxUploadBytes },
-});
-
-const ALLOWED_MIME = new Set([
-  'application/pdf',
-  'text/plain',
-  'text/markdown',
-  'application/vnd.openxmlformats-officedocument.wordprocessingml.document',
-]);
-const ALLOWED_EXT = new Set(['.pdf', '.txt', '.md', '.docx']);
-
-function isValidMagicBytes(ext: string, buffer: Buffer): boolean {
-  if (ext === '.pdf') {
-    return buffer.subarray(0, 5).toString('ascii') === '%PDF-';
-  }
-  if (ext === '.docx') {
-    // ZIP container header PK\x03\x04
-    return buffer.length >= 4 && buffer[0] === 0x50 && buffer[1] === 0x4b && buffer[2] === 0x03 && buffer[3] === 0x04;
-  }
-  // For .txt / .md ensure no null bytes (binary payload rejection)
-  return !buffer.includes(0);
-}
-
-function extractReadableText(ext: string, buffer: Buffer): string {
-  if (ext === '.txt' || ext === '.md') {
-    return buffer.toString('utf8').slice(0, 20000);
-  }
-  // Lightweight printable ASCII fallback for PDF streams when pypdf is unavailable
-  const raw = buffer.toString('latin1');
-  const matches = raw.match(/[A-Za-z0-9 ,.;:+\-/#()]{4,}/g) ?? [];
-  return matches.join(' ').slice(0, 20000);
-}
 
 portfoliosRouter.get(
   '/me',
@@ -135,7 +102,7 @@ portfoliosRouter.post(
   requireAuth,
   requireActiveAccount,
   requireRole('student'),
-  upload.single('file'),
+  documentUploadMiddleware.single('file'),
   async (req, res) => {
     try {
       const file = req.file;
@@ -156,103 +123,25 @@ portfoliosRouter.post(
         return;
       }
 
-      const ext = path.extname(file.originalname).toLowerCase();
-      if (!ALLOWED_EXT.has(ext) || !ALLOWED_MIME.has(file.mimetype)) {
-        res.status(400).json({ error: 'Only PDF, DOCX, TXT, and Markdown files are allowed' });
-        return;
-      }
-
-      if (!isValidMagicBytes(ext, file.buffer)) {
-        res.status(400).json({ error: 'File content failed security signature validation' });
-        return;
-      }
-
-      await fs.mkdir(config.uploadDir, { recursive: true });
-      const safeStorageKey = `${crypto.randomUUID()}${ext}`;
-      const destination = path.join(config.uploadDir, safeStorageKey);
-      await fs.writeFile(destination, file.buffer);
-
-      let extractedText =
-        typeof req.body.resumeText === 'string' && req.body.resumeText.trim().length > 0
-          ? req.body.resumeText.trim()
-          : '';
-      if (!extractedText) {
-        extractedText =
-          (await extractDocumentTextWithAI(file.originalname, file.buffer)) ??
-          extractReadableText(ext, file.buffer);
-      }
-
-      const sha256Digest = crypto.createHash('sha256').update(file.buffer).digest('hex');
-      const userId = req.authUser!.id;
-      const inserted = await query<{ id: string }>(
-        `INSERT INTO documents (owner_id, document_type, original_filename, storage_key, mime_type, file_size_bytes, extracted_text, sha256_digest)
-         VALUES ($1, $2, $3, $4, $5, $6, $7, $8)
-         RETURNING id, document_type, original_filename, mime_type, file_size_bytes, verification_status, visibility, sha256_digest, created_at`,
-        [
-          userId,
-          docTypeParsed.data,
-          path.basename(file.originalname),
-          safeStorageKey,
-          file.mimetype,
-          file.size,
-          extractedText,
-          sha256Digest,
-        ],
-      );
-
-      let proposedSkills: unknown[] = [];
-      if (docTypeParsed.data === 'resume' && extractedText.trim().length > 0) {
-        const taxonomyRes = await query<{
-          id: string;
-          external_id: string;
-          name: string;
-          description: string;
-          aliases: string[];
-        }>('SELECT id, external_id, name, description, aliases FROM skills');
-
-        const aiResult = await extractSkillsWithAI(extractedText, taxonomyRes.rows);
-        for (const extItem of aiResult.extractions) {
-          const existing = await query(
-            `SELECT 1 FROM skill_mappings
-             WHERE entity_type = 'resume' AND entity_id = $1 AND skill_id = $2 AND review_status = 'pending_review'`,
-            [userId, extItem.skill_id],
-          );
-          if (!existing.rowCount) {
-            await query(
-              `INSERT INTO skill_mappings (entity_type, entity_id, source_text, evidence_span, skill_id, confidence, review_status, model_version)
-               VALUES ('resume', $1, $2, $3, $4, $5, 'pending_review', $6)`,
-              [
-                userId,
-                extItem.source_phrase,
-                extItem.evidence_span,
-                extItem.skill_id,
-                extItem.confidence,
-                aiResult.model_version,
-              ],
-            );
-          }
-        }
-        proposedSkills = aiResult.extractions;
-      }
-
-      await recordAuditLog({
-        actorId: userId,
-        actorRole: 'student',
-        action: 'DOCUMENT_UPLOADED',
-        resourceType: 'document',
-        resourceId: inserted.rows[0].id,
-        metadata: { documentType: docTypeParsed.data, sizeBytes: file.size },
+      const result = await storeValidatedDocument({
+        userId: req.authUser!.id,
+        file,
+        documentType: docTypeParsed.data,
+        resumeTextOverride: typeof req.body.resumeText === 'string' ? req.body.resumeText : undefined,
         ipAddress: req.ip,
       });
 
       res.status(201).json({
-        document: inserted.rows[0],
-        proposedSkills,
+        ...result,
         note: 'Extracted skills require student confirmation before being added to your confirmed profile.',
       });
-    } catch (err) {
-      console.error('Upload error:', err);
-      res.status(500).json({ error: 'Document upload failed' });
+    } catch (err: unknown) {
+      const status =
+        typeof err === 'object' && err !== null && 'statusCode' in err
+          ? Number((err as { statusCode: number }).statusCode)
+          : 500;
+      const msg = err instanceof Error ? err.message : 'Document upload failed';
+      res.status(status).json({ error: msg });
     }
   },
 );
@@ -263,27 +152,15 @@ portfoliosRouter.delete(
   requireActiveAccount,
   requireRole('student'),
   async (req, res) => {
-    const deleted = await query<{ id: string; storage_key: string; original_filename: string }>(
-      'DELETE FROM documents WHERE id = $1 AND owner_id = $2 RETURNING id, storage_key, original_filename',
-      [req.params.id, req.authUser!.id],
-    );
-    if (!deleted.rowCount) {
+    const ok = await deleteOwnedDocument({
+      documentId: String(req.params.id),
+      userId: req.authUser!.id,
+      ipAddress: req.ip,
+    });
+    if (!ok) {
       res.status(404).json({ error: 'Document not found' });
       return;
     }
-
-    const filePath = path.join(config.uploadDir, path.basename(deleted.rows[0].storage_key));
-    await fs.unlink(filePath).catch(() => {});
-
-    await recordAuditLog({
-      actorId: req.authUser!.id,
-      actorRole: 'student',
-      action: 'DOCUMENT_DELETED',
-      resourceType: 'document',
-      resourceId: String(req.params.id),
-      metadata: { filename: deleted.rows[0].original_filename },
-      ipAddress: req.ip,
-    });
     res.json({ ok: true });
   },
 );
@@ -358,8 +235,15 @@ portfoliosRouter.get('/students/:studentId', requireAuth, requireActiveAccount, 
   }
 
   const visibility = profileRes.rows[0].portfolio_visibility ?? 'private';
-  let permitted =
-    requester.id === targetStudentId || requester.activeRole === 'institution';
+  let permitted = requester.id === targetStudentId;
+
+  if (!permitted && requester.activeRole === 'institution') {
+    const sameOrg = await query(
+      'SELECT 1 FROM user_roles WHERE user_id = $1 AND ($2::uuid IS NULL OR organization_id = $2) LIMIT 1',
+      [targetStudentId, requester.organizationId],
+    );
+    permitted = Boolean(sameOrg.rowCount && sameOrg.rowCount > 0);
+  }
 
   if (!permitted && requester.activeRole === 'industry') {
     if (visibility === 'recruiters') {
@@ -411,15 +295,19 @@ portfoliosRouter.get(
   requireAuth,
   requireActiveAccount,
   requireRole('institution', 'academician'),
-  async (_req, res) => {
+  async (req, res) => {
+    const orgId = req.authUser!.organizationId;
     const rows = await query(
       `SELECT d.id, d.owner_id, u.full_name AS student_name, u.email AS student_email,
               d.document_type, d.original_filename, d.file_size_bytes,
               d.verification_status, d.verification_method, d.sha256_digest, d.created_at
        FROM documents d
        JOIN users u ON u.id = d.owner_id
+       JOIN user_roles ur ON ur.user_id = u.id
        WHERE d.document_type IN ('certificate', 'project_report', 'internship_report')
+         AND ($1::uuid IS NULL OR ur.organization_id = $1)
        ORDER BY CASE d.verification_status WHEN 'pending' THEN 0 ELSE 1 END, d.created_at DESC`,
+      [orgId],
     );
     res.json({ documents: rows.rows });
   },
@@ -441,6 +329,7 @@ portfoliosRouter.patch(
       res.status(400).json({ error: parsed.error.flatten() });
       return;
     }
+    const orgId = req.authUser!.organizationId;
     const updated = await query<{
       id: string;
       owner_id: string;
@@ -450,14 +339,15 @@ portfoliosRouter.patch(
       sha256_digest: string | null;
       verified_at: string;
     }>(
-      `UPDATE documents
+      `UPDATE documents d
        SET verification_status = $1, verified_by = $2, verification_method = $3, verified_at = NOW()
-       WHERE id = $4
-       RETURNING id, owner_id, original_filename, verification_status, verification_method, sha256_digest, verified_at`,
-      [parsed.data.status, req.authUser!.id, parsed.data.verificationMethod, req.params.id],
+       FROM user_roles ur
+       WHERE d.id = $4 AND ur.user_id = d.owner_id AND ($5::uuid IS NULL OR ur.organization_id = $5)
+       RETURNING d.id, d.owner_id, d.original_filename, d.verification_status, d.verification_method, d.sha256_digest, d.verified_at`,
+      [parsed.data.status, req.authUser!.id, parsed.data.verificationMethod, req.params.id, orgId],
     );
     if (!updated.rowCount) {
-      res.status(404).json({ error: 'Document not found' });
+      res.status(404).json({ error: 'Document not found in your institution' });
       return;
     }
 

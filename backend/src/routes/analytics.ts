@@ -91,16 +91,19 @@ analyticsRouter.get(
         query(
           `SELECT s.id, s.name, s.external_id,
                   COUNT(DISTINCT js.job_id)::int AS industry_job_demand,
-                  COUNT(DISTINCT CASE WHEN os.review_status = 'confirmed' THEN lo.course_id END)::int AS courses_covering,
-                  COUNT(DISTINCT CASE WHEN ss.confirmed_by_user THEN ss.student_id END)::int AS students_confirmed
+                  COUNT(DISTINCT CASE WHEN os.review_status = 'confirmed' AND ($1::uuid IS NULL OR c.institution_id = $1) THEN lo.course_id END)::int AS courses_covering,
+                  COUNT(DISTINCT CASE WHEN ss.confirmed_by_user AND ($1::uuid IS NULL OR ur.organization_id = $1) THEN ss.student_id END)::int AS students_confirmed
            FROM skills s
            LEFT JOIN job_skills js ON js.skill_id = s.id
            LEFT JOIN outcome_skills os ON os.skill_id = s.id
            LEFT JOIN learning_outcomes lo ON lo.id = os.outcome_id
+           LEFT JOIN courses c ON c.id = lo.course_id
            LEFT JOIN student_skills ss ON ss.skill_id = s.id
+           LEFT JOIN user_roles ur ON ur.user_id = ss.student_id
            GROUP BY s.id
-           HAVING COUNT(DISTINCT js.job_id) > 0 OR COUNT(DISTINCT os.outcome_id) > 0
+           HAVING COUNT(DISTINCT js.job_id) > 0 OR COUNT(DISTINCT CASE WHEN $1::uuid IS NULL OR c.institution_id = $1 THEN os.outcome_id END) > 0
            ORDER BY industry_job_demand DESC, s.name ASC`,
+          [orgId],
         ),
         query(
           `SELECT opportunity_type, COUNT(*)::int AS count
@@ -110,10 +113,11 @@ analyticsRouter.get(
         ),
         query(
           `SELECT
-             (SELECT count(*)::int FROM users u JOIN user_roles ur ON ur.user_id = u.id WHERE ur.role = 'student' AND u.status = 'active') AS active_students,
-             (SELECT count(*)::int FROM applications) AS total_applications,
-             (SELECT count(*)::int FROM applications WHERE status IN ('shortlisted', 'selected')) AS shortlisted_or_selected,
-             (SELECT COALESCE(ROUND(AVG(match_score), 1), 0)::float FROM applications WHERE match_score IS NOT NULL) AS avg_application_match_score`,
+             (SELECT count(*)::int FROM users u JOIN user_roles ur ON ur.user_id = u.id WHERE ur.role = 'student' AND u.status = 'active' AND ($1::uuid IS NULL OR ur.organization_id = $1)) AS active_students,
+             (SELECT count(*)::int FROM applications a JOIN user_roles ur ON ur.user_id = a.student_id WHERE ($1::uuid IS NULL OR ur.organization_id = $1)) AS total_applications,
+             (SELECT count(*)::int FROM applications a JOIN user_roles ur ON ur.user_id = a.student_id WHERE a.status IN ('shortlisted', 'selected') AND ($1::uuid IS NULL OR ur.organization_id = $1)) AS shortlisted_or_selected,
+             (SELECT COALESCE(ROUND(AVG(a.match_score), 1), 0)::float FROM applications a JOIN user_roles ur ON ur.user_id = a.student_id WHERE a.match_score IS NOT NULL AND ($1::uuid IS NULL OR ur.organization_id = $1)) AS avg_application_match_score`,
+          [orgId],
         ),
       ]);
 

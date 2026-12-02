@@ -10,7 +10,8 @@ export const adminRouter = Router();
 
 adminRouter.use(requireAuth, requireActiveAccount, requireRole('institution'));
 
-adminRouter.get('/users', async (_req, res) => {
+adminRouter.get('/users', async (req, res) => {
+  const orgId = req.authUser!.organizationId;
   const rows = await query(
     `SELECT u.id, u.email, u.full_name, u.status, u.onboarding_completed, u.created_at,
             json_agg(
@@ -22,10 +23,12 @@ adminRouter.get('/users', async (_req, res) => {
               )
             ) AS roles
      FROM users u
-     LEFT JOIN user_roles ur ON ur.user_id = u.id
+     JOIN user_roles ur ON ur.user_id = u.id
      LEFT JOIN organizations o ON o.id = ur.organization_id
+     WHERE ($1::uuid IS NULL OR ur.organization_id = $1)
      GROUP BY u.id
      ORDER BY u.created_at DESC`,
+    [orgId],
   );
   res.json({ users: rows.rows });
 });
@@ -41,12 +44,17 @@ adminRouter.patch('/users/:id/status', async (req, res) => {
     return;
   }
 
+  const orgId = req.authUser!.organizationId;
   const updated = await query(
-    'UPDATE users SET status = $1, updated_at = NOW() WHERE id = $2 RETURNING id, email, full_name, status',
-    [parsed.data.status, req.params.id],
+    `UPDATE users u
+     SET status = $1, updated_at = NOW()
+     FROM user_roles ur
+     WHERE u.id = $2 AND ur.user_id = u.id AND ($3::uuid IS NULL OR ur.organization_id = $3)
+     RETURNING u.id, u.email, u.full_name, u.status`,
+    [parsed.data.status, req.params.id, orgId],
   );
   if (!updated.rowCount) {
-    res.status(404).json({ error: 'User not found' });
+    res.status(404).json({ error: 'User not found in your institution' });
     return;
   }
 
@@ -74,15 +82,16 @@ adminRouter.patch('/roles/:id/approval', async (req, res) => {
     return;
   }
 
+  const orgId = req.authUser!.organizationId;
   const updated = await query<{ user_id: string; role: string; approval_status: string }>(
     `UPDATE user_roles
      SET approval_status = $1, approved_by = $2, approved_at = NOW()
-     WHERE id = $3
+     WHERE id = $3 AND ($4::uuid IS NULL OR organization_id = $4)
      RETURNING user_id, role, approval_status`,
-    [parsed.data.approvalStatus, req.authUser!.id, req.params.id],
+    [parsed.data.approvalStatus, req.authUser!.id, req.params.id, orgId],
   );
   if (!updated.rowCount) {
-    res.status(404).json({ error: 'Role assignment not found' });
+    res.status(404).json({ error: 'Role assignment not found in your institution' });
     return;
   }
 
@@ -105,14 +114,18 @@ adminRouter.patch('/roles/:id/approval', async (req, res) => {
   res.json({ roleAssignment: updated.rows[0] });
 });
 
-adminRouter.get('/audit-logs', async (_req, res) => {
+adminRouter.get('/audit-logs', async (req, res) => {
+  const orgId = req.authUser!.organizationId;
   const rows = await query(
-    `SELECT al.id, al.actor_id, u.email AS actor_email, al.actor_role,
+    `SELECT DISTINCT al.id, al.actor_id, u.email AS actor_email, al.actor_role,
             al.action, al.resource_type, al.resource_id, al.metadata_json, al.created_at
      FROM audit_logs al
      LEFT JOIN users u ON u.id = al.actor_id
+     LEFT JOIN user_roles ur ON ur.user_id = al.actor_id
+     WHERE ($1::uuid IS NULL OR ur.organization_id = $1 OR al.actor_id = $2)
      ORDER BY al.created_at DESC
      LIMIT 100`,
+    [orgId, req.authUser!.id],
   );
   res.json({ auditLogs: rows.rows });
 });

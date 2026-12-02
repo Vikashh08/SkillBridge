@@ -1,3 +1,5 @@
+import base64
+import io
 import re
 from typing import Any, Dict, List, Optional
 from pydantic import BaseModel, Field
@@ -370,3 +372,78 @@ def recommend_learning_path_pipeline(
         "total_steps": len(steps),
         "steps": steps,
     }
+
+
+class DocumentTextRequest(BaseModel):
+    filename: str
+    content_base64: str
+
+
+def extract_document_text_pipeline(req: DocumentTextRequest) -> Dict[str, Any]:
+    """Extract readable text from PDF, DOCX, TXT, or Markdown payloads."""
+    raw = base64.b64decode(req.content_base64)
+    lower = req.filename.lower()
+    text = ""
+
+    if lower.endswith(".pdf"):
+        from pypdf import PdfReader
+
+        reader = PdfReader(io.BytesIO(raw))
+        pages = [page.extract_text() or "" for page in reader.pages]
+        text = "\n".join(pages).strip()
+    elif lower.endswith(".docx"):
+        from docx import Document
+
+        doc = Document(io.BytesIO(raw))
+        parts = [p.text for p in doc.paragraphs if p.text.strip()]
+        for tbl in doc.tables:
+            for row in tbl.rows:
+                parts.append(" | ".join(c.text.strip() for c in row.cells if c.text.strip()))
+        text = "\n".join(parts).strip()
+    else:
+        text = raw.decode("utf-8", errors="ignore").strip()
+
+    return {"filename": req.filename, "text": text[:30000]}
+
+
+class SuggestRelatedRequest(BaseModel):
+    skill_id: str
+    existing_skill_ids: List[str] = Field(default_factory=list)
+    taxonomy: List[CanonicalSkill]
+    limit: int = 4
+
+
+def suggest_related_skills_pipeline(
+    req: SuggestRelatedRequest, engine: EmbeddingEngine
+) -> Dict[str, Any]:
+    """Suggest related O*NET skills using embedding similarity (never auto-added)."""
+    target = next((s for s in req.taxonomy if s.id == req.skill_id), None)
+    if not target:
+        return {"suggestions": []}
+
+    excluded = set(req.existing_skill_ids) | {req.skill_id}
+    candidates = [s for s in req.taxonomy if s.id not in excluded]
+    if not candidates:
+        return {"suggestions": []}
+
+    texts = [f"{target.name}. {target.description} {' '.join(target.aliases)}"] + [
+        f"{c.name}. {c.description} {' '.join(c.aliases)}" for c in candidates
+    ]
+    vecs = engine.embed_texts(texts)
+    target_vec = vecs[0]
+
+    scored = []
+    for idx, cand in enumerate(candidates, start=1):
+        sim = cosine_similarity(target_vec, vecs[idx])
+        scored.append(
+            {
+                "skill_id": cand.id,
+                "external_id": cand.external_id,
+                "name": cand.name,
+                "similarity": round(sim, 3),
+                "reason": f"Related to {target.name} in O*NET skill space",
+            }
+        )
+
+    scored.sort(key=lambda x: x["similarity"], reverse=True)
+    return {"suggestions": scored[: req.limit]}

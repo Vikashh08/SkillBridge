@@ -186,3 +186,24 @@ def test_fastapi_endpoints():
     assert len(steps) == 2
     assert steps[0]["difficulty"] == "beginner"
     assert "Junior Full-Stack Engineer" in steps[0]["why_recommended"]
+
+    import base64
+
+    txt_b64 = base64.b64encode(b"Built React and Python APIs").decode("ascii")
+    doc_res = client.post(
+        "/extract-document-text",
+        json={"filename": "resume.txt", "content_base64": txt_b64},
+    )
+    assert doc_res.status_code == 200
+    assert "Built React and Python APIs" in doc_res.json()["text"]
+
+    rel = client.post(
+        "/suggest-related-skills",
+        json={
+            "skill_id": "1",
+            "existing_skill_ids": [],
+            "taxonomy": [t.model_dump() for t in TAXONOMY],
+        },
+    )
+    assert rel.status_code == 200
+    assert len(rel.json()["suggestions"]) >= 1

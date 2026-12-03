@@ -24,7 +24,6 @@ import {
 import { apiRequest } from '../../api/client';
 import { DashboardLayout } from '../../components/DashboardLayout';
 import { SlideDrawer } from '../../components/student/SlideDrawer';
-import { StudentHubTabs } from '../../components/student/StudentHubTabs';
 import {
   PROFICIENCY_META,
   ProficiencyBadge,
@@ -78,6 +77,7 @@ export function StudentSkillsPage() {
   const [projects, setProjects] = useState<ProjectOption[]>([]);
 
   const [categoryFilter, setCategoryFilter] = useState<(typeof CATEGORIES)[number]>('All');
+  const [skillFilterText, setSkillFilterText] = useState('');
   const [drawerOpen, setDrawerOpen] = useState(false);
   const [showGrowth, setShowGrowth] = useState(false);
 
@@ -181,14 +181,18 @@ export function StudentSkillsPage() {
     await loadAll();
   };
 
-  const filteredSkills = skills.filter((s) =>
-    categoryFilter === 'All' ? true : s.category === categoryFilter,
-  );
+  const filteredSkills = skills.filter((s) => {
+    const catOk = categoryFilter === 'All' || s.category === categoryFilter;
+    const textOk =
+      !skillFilterText.trim() ||
+      s.skill_name.toLowerCase().includes(skillFilterText.toLowerCase());
+    return catOk && textOk;
+  });
 
   return (
     <DashboardLayout
-      title="Skills & Proof"
-      subtitle="Add your technical and soft skills, review AI resume suggestions, and track your proficiency."
+      title="My Skills"
+      subtitle="Add your technical and soft skills, review AI suggestions, and track proficiency."
       actions={
         <button
           type="button"
@@ -196,13 +200,12 @@ export function StudentSkillsPage() {
             setSuggestions([]);
             setDrawerOpen(true);
           }}
-          className="inline-flex items-center gap-2 rounded-xl bg-[#2767B5] hover:bg-blue-600 px-4 py-2 text-xs font-semibold text-white"
+          className="inline-flex items-center gap-2 rounded-xl bg-[#176B87] hover:bg-[#16A6A1] px-4 py-2 text-xs font-semibold text-white"
         >
           <Plus className="h-4 w-4" /> Add Skill
         </button>
       }
     >
-      <StudentHubTabs hub="skills" />
 
       {/* Pending Resume Suggestions Banner */}
       {extractions.length > 0 && (
@@ -248,9 +251,18 @@ export function StudentSkillsPage() {
         </div>
       )}
 
-      {/* Filter Pills + Growth Toggle */}
+      {/* Search + Category Pills + Growth Toggle */}
       <div className="flex flex-wrap items-center justify-between gap-3 mb-5">
         <div className="flex flex-wrap items-center gap-2">
+          <div className="relative">
+            <Search className="h-3.5 w-3.5 text-slate-400 absolute left-3 top-2.5" />
+            <input
+              value={skillFilterText}
+              onChange={(e) => setSkillFilterText(e.target.value)}
+              placeholder="Search skills..."
+              className="pl-8 pr-3 py-1.5 rounded-full border border-slate-200 bg-white text-xs w-44"
+            />
+          </div>
           {CATEGORIES.map((cat) => (
             <button
               key={cat}

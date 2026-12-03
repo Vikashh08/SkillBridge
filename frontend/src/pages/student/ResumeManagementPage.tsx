@@ -14,7 +14,6 @@ import {
 import { API_BASE, apiRequest } from '../../api/client';
 import { DashboardLayout } from '../../components/DashboardLayout';
 import { SlideDrawer } from '../../components/student/SlideDrawer';
-import { StudentHubTabs } from '../../components/student/StudentHubTabs';
 import type { JobPosting } from '../../types';
 
 interface ResumeRow {
@@ -150,19 +149,18 @@ export function ResumeManagementPage() {
 
   return (
     <DashboardLayout
-      title="Resume & Portfolio"
-      subtitle="Upload resume versions, inspect what AI extracts from them, and compare against jobs."
+      title="Resume & AI Analysis"
+      subtitle="Upload resume versions, review AI-suggested O*NET skill matches, and compare against jobs."
       actions={
         <button
           type="button"
           onClick={() => setDrawerOpen(true)}
-          className="inline-flex items-center gap-2 rounded-xl bg-[#2767B5] hover:bg-blue-600 px-4 py-2 text-xs font-semibold text-white"
+          className="inline-flex items-center gap-2 rounded-xl bg-[#176B87] hover:bg-[#16A6A1] px-4 py-2 text-xs font-semibold text-white"
         >
           <Plus className="h-4 w-4" /> Upload Resume
         </button>
       }
     >
-      <StudentHubTabs hub="portfolio" />
 
       {msg && (
         <div className="mb-5 rounded-xl bg-teal-50 border border-teal-200 px-4 py-3 text-sm font-medium text-[#0F766E]">
@@ -316,17 +314,32 @@ export function ResumeManagementPage() {
                           key={ex.id}
                           className="p-3.5 rounded-xl bg-slate-50 border border-slate-200 flex items-center justify-between gap-3 text-sm"
                         >
-                          <div>
-                            <span className="font-semibold text-[#12203A]">{ex.skill_name}</span>
-                            <span className="ml-2 text-xs text-slate-500 capitalize">
-                              ({ex.review_status.replace('_', ' ')})
-                            </span>
+                          <div className="flex flex-wrap items-center gap-2">
+                            <span className="font-semibold text-[#10243A]">{ex.skill_name}</span>
+                            {ex.review_status === 'pending_review' ? (
+                              <>
+                                <span className="rounded-full bg-blue-50 text-[#176B87] border border-blue-200 px-2 py-0.5 text-[11px] font-semibold">
+                                  AI suggested
+                                </span>
+                                <span className="rounded-full bg-amber-50 text-amber-700 border border-amber-200 px-2 py-0.5 text-[11px] font-semibold">
+                                  Needs review
+                                </span>
+                              </>
+                            ) : ex.review_status === 'confirmed' || ex.review_status === 'corrected' ? (
+                              <span className="rounded-full bg-emerald-50 text-emerald-700 border border-emerald-200 px-2 py-0.5 text-[11px] font-semibold">
+                                Student approved
+                              </span>
+                            ) : (
+                              <span className="rounded-full bg-slate-100 text-slate-500 px-2 py-0.5 text-[11px]">
+                                Rejected
+                              </span>
+                            )}
                           </div>
                           {ex.review_status === 'pending_review' && (
                             <div className="flex gap-2">
                               <button
                                 onClick={() => void handleReviewSkill(ex.id, 'confirm')}
-                                className="inline-flex items-center gap-1 rounded-lg bg-[#1AA097] text-white px-3 py-1 text-xs font-semibold"
+                                className="inline-flex items-center gap-1 rounded-lg bg-[#16A6A1] text-white px-3 py-1 text-xs font-semibold"
                               >
                                 <Check className="h-3.5 w-3.5" /> Approve
                               </button>

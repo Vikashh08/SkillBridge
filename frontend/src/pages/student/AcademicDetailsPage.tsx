@@ -23,7 +23,6 @@ import {
 import { apiRequest } from '../../api/client';
 import { DashboardLayout } from '../../components/DashboardLayout';
 import { SlideDrawer } from '../../components/student/SlideDrawer';
-import { StudentHubTabs } from '../../components/student/StudentHubTabs';
 import type { OnetSkill } from '../../types';
 
 interface SemesterRecord {
@@ -221,19 +220,18 @@ export function AcademicDetailsPage() {
 
   return (
     <DashboardLayout
-      title="Profile & Academics"
+      title="Academic Details"
       subtitle="Keep your degrees, semester grades, subjects, and transcripts organized in one place."
       actions={
         <button
           type="button"
           onClick={openCreate}
-          className="inline-flex items-center gap-2 rounded-xl bg-[#2767B5] hover:bg-blue-600 px-4 py-2 text-xs font-semibold text-white"
+          className="inline-flex items-center gap-2 rounded-xl bg-[#176B87] hover:bg-[#16A6A1] px-4 py-2 text-xs font-semibold text-white"
         >
           <Plus className="h-4 w-4" /> Add Education
         </button>
       }
     >
-      <StudentHubTabs hub="profile" />
 
       {msg && (
         <div className="mb-5 rounded-xl bg-teal-50 border border-teal-200 px-4 py-3 text-sm font-medium text-[#0F766E]">

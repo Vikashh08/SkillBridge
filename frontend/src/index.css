@@ -3,13 +3,49 @@
 @tailwind utilities;
 
 body {
-  background-color: #F1F5F9;
+  background-color: #F2F5F8;
   color: #0F172A;
   font-family: Inter, -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, sans-serif;
 }
 
+html.dark body {
+  background-color: #0B1523;
+  color: #E2E8F0;
+}
+
+html.dark .bg-white {
+  background-color: #132238 !important;
+  color: #E2E8F0;
+}
+
+html.dark .border-slate-200,
+html.dark .border-slate-200\/80,
+html.dark .border-slate-100 {
+  border-color: rgba(255, 255, 255, 0.1) !important;
+}
+
+html.dark .text-\[\#10243A\],
+html.dark .text-\[\#12203A\] {
+  color: #F8FAFC !important;
+}
+
+html.dark .bg-slate-50,
+html.dark .bg-\[\#F2F5F8\],
+html.dark .bg-\[\#F8FAFC\] {
+  background-color: #0F1C2E !important;
+}
+
+html.dark input,
+html.dark select,
+html.dark textarea {
+  background-color: #0F1C2E;
+  color: #F1F5F9;
+  border-color: rgba(255, 255, 255, 0.16);
+}
+
 @media print {
   aside,
+  header,
   .no-print {
     display: none !important;
   }

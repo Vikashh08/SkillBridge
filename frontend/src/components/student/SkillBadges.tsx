@@ -1,4 +1,4 @@
-import { Clock, ShieldAlert, ShieldCheck, UserCheck } from 'lucide-react';
+import { Clock, ShieldAlert, ShieldCheck, UserCheck, XCircle } from 'lucide-react';
 
 export const PROFICIENCY_META: Record<
   string,
@@ -20,7 +20,7 @@ export const PROFICIENCY_META: Record<
     label: 'Intermediate',
     levelNum: 3,
     description: 'Works independently on common tasks',
-    colorClass: 'bg-[#2767B5]/10 text-[#2767B5] border-[#2767B5]/20',
+    colorClass: 'bg-[#176B87]/10 text-[#176B87] border-[#176B87]/25',
   },
   advanced: {
     label: 'Advanced',
@@ -62,34 +62,41 @@ export function VerificationTierBadge({ tier }: { tier: string }) {
   if (tier === 'assessed' || tier === 'verified') {
     return (
       <span className="inline-flex items-center gap-1 rounded-full bg-emerald-50 text-emerald-700 border border-emerald-200 px-2.5 py-0.5 text-xs font-semibold">
-        <ShieldCheck className="h-3.5 w-3.5" /> Verified
+        <ShieldCheck className="h-3.5 w-3.5" /> Assessed
       </span>
     );
   }
   if (tier === 'endorsed') {
     return (
-      <span className="inline-flex items-center gap-1 rounded-full bg-teal-50 text-[#0F766E] border border-teal-200 px-2.5 py-0.5 text-xs font-semibold">
-        <UserCheck className="h-3.5 w-3.5" /> Faculty Endorsed
+      <span className="inline-flex items-center gap-1 rounded-full bg-teal-50 text-[#176B87] border border-teal-200 px-2.5 py-0.5 text-xs font-semibold">
+        <UserCheck className="h-3.5 w-3.5" /> Faculty endorsed
       </span>
     );
   }
-  if (tier === 'pending_endorsement') {
+  if (tier === 'pending_endorsement' || tier === 'under_review') {
     return (
       <span className="inline-flex items-center gap-1 rounded-full bg-amber-50 text-amber-700 border border-amber-200 px-2.5 py-0.5 text-xs font-semibold">
-        <Clock className="h-3.5 w-3.5" /> Pending Endorsement
+        <Clock className="h-3.5 w-3.5" /> Under review
+      </span>
+    );
+  }
+  if (tier === 'rejected') {
+    return (
+      <span className="inline-flex items-center gap-1 rounded-full bg-rose-50 text-rose-700 border border-rose-200 px-2.5 py-0.5 text-xs font-semibold">
+        <XCircle className="h-3.5 w-3.5" /> Verification rejected
       </span>
     );
   }
   if (tier === 'evidence_attached' || tier === 'project_evidenced') {
     return (
-      <span className="inline-flex items-center gap-1 rounded-full bg-blue-50 text-[#2767B5] border border-blue-200 px-2.5 py-0.5 text-xs font-semibold">
-        <ShieldCheck className="h-3.5 w-3.5" /> Has Proof
+      <span className="inline-flex items-center gap-1 rounded-full bg-sky-50 text-[#176B87] border border-sky-200 px-2.5 py-0.5 text-xs font-semibold">
+        <ShieldCheck className="h-3.5 w-3.5" /> Evidence attached
       </span>
     );
   }
   return (
     <span className="inline-flex items-center gap-1 rounded-full bg-slate-100 text-slate-600 border border-slate-200 px-2.5 py-0.5 text-xs font-medium">
-      <ShieldAlert className="h-3.5 w-3.5" /> Self-Reported
+      <ShieldAlert className="h-3.5 w-3.5" /> Self-reported
     </span>
   );
 }

@@ -1,18 +1,23 @@
 /** @type {import('tailwindcss').Config} */
 export default {
+  darkMode: 'class',
   content: ['./index.html', './src/**/*.{js,ts,jsx,tsx}'],
   theme: {
     extend: {
+      fontFamily: {
+        sans: ['Inter', '-apple-system', 'BlinkMacSystemFont', 'Segoe UI', 'Roboto', 'sans-serif'],
+      },
       colors: {
         navy: {
-          DEFAULT: '#12203A',
-          light: '#1B2E52',
-          dark: '#0C1629',
+          DEFAULT: '#10243A',
+          light: '#193554',
+          dark: '#0A1828',
         },
         brand: {
-          blue: '#2767B5',
-          teal: '#1AA097',
-          surface: '#F1F5F9',
+          primary: '#10243A',
+          teal: '#176B87',
+          accent: '#16A6A1',
+          surface: '#F2F5F8',
         },
       },
     },

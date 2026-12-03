@@ -1,8 +1,10 @@
 import React, { useCallback, useEffect, useState } from 'react';
 import { Link } from 'react-router-dom';
-import { ArrowRight, CheckCircle2, Compass, Layers, Map, Save, Target } from 'lucide-react';
+import { ArrowRight, CheckCircle2, Compass, Edit3, Layers, Map, Target } from 'lucide-react';
 import { apiRequest } from '../../api/client';
 import { DashboardLayout } from '../../components/DashboardLayout';
+import { SlideDrawer } from '../../components/student/SlideDrawer';
+import { StudentHubTabs } from '../../components/student/StudentHubTabs';
 
 interface OccupationRecommendation {
   id: string;
@@ -26,6 +28,7 @@ export function CareerPreferencesPage() {
   const [selectedOccIds, setSelectedOccIds] = useState<string[]>([]);
 
   const [recommendations, setRecommendations] = useState<OccupationRecommendation[]>([]);
+  const [drawerOpen, setDrawerOpen] = useState(false);
   const [msg, setMsg] = useState<string | null>(null);
 
   const loadAll = useCallback(async () => {
@@ -79,7 +82,8 @@ export function CareerPreferencesPage() {
         targetOccupationIds: selectedOccIds,
       }),
     });
-    setMsg('Career preferences and target occupation comparisons saved!');
+    setDrawerOpen(false);
+    setMsg('Career goals updated.');
     await loadAll();
   };
 
@@ -96,62 +100,177 @@ export function CareerPreferencesPage() {
 
   return (
     <DashboardLayout
-      title="Career Preferences & O*NET Explorer"
-      subtitle="Define target roles, industries, locations, work mode, and compare O*NET occupation skill requirements side-by-side"
+      title="Profile & Academics"
+      subtitle="Set your target roles, preferred locations, and compare career paths based on your skills."
       actions={
-        <Link
-          to="/student/roadmap"
-          className="inline-flex items-center gap-2 rounded-xl bg-[#1AA097] hover:bg-teal-700 px-4 py-2 text-xs font-semibold text-white"
-        >
-          <Map className="h-4 w-4" /> Personalized Learning Roadmap <ArrowRight className="h-3.5 w-3.5" />
-        </Link>
+        <>
+          <button
+            type="button"
+            onClick={() => setDrawerOpen(true)}
+            className="inline-flex items-center gap-2 rounded-xl bg-[#2767B5] hover:bg-blue-600 px-4 py-2 text-xs font-semibold text-white"
+          >
+            <Edit3 className="h-3.5 w-3.5" /> Edit Career Goals
+          </button>
+          <Link
+            to="/student/roadmap"
+            className="inline-flex items-center gap-2 rounded-xl border border-slate-300 bg-white hover:bg-slate-50 px-4 py-2 text-xs font-semibold text-[#12203A]"
+          >
+            <Map className="h-4 w-4 text-[#1AA097]" /> Learning Roadmap
+          </Link>
+        </>
       }
     >
+      <StudentHubTabs hub="profile" />
+
       {msg && (
-        <div className="mb-5 rounded-xl bg-[#1AA097]/15 border border-[#1AA097]/30 px-4 py-3 text-sm font-medium text-[#12203A]">
+        <div className="mb-5 rounded-xl bg-teal-50 border border-teal-200 px-4 py-3 text-sm font-medium text-[#0F766E]">
           {msg}
         </div>
       )}
 
-      <div className="grid lg:grid-cols-12 gap-6 mb-8">
-        {/* Form */}
-        <form
-          onSubmit={handleSave}
-          className="lg:col-span-5 bg-white rounded-2xl border border-slate-200/80 p-6 shadow-sm space-y-4"
-        >
-          <h2 className="font-bold text-[#12203A] flex items-center gap-2">
-            <Target className="h-4 w-4 text-[#2767B5]" /> Target Role Preferences
+      {/* Clean Goal Summary Card */}
+      <div className="bg-white rounded-2xl border border-slate-200 p-6 shadow-sm mb-6">
+        <div className="flex items-center justify-between mb-4">
+          <h2 className="text-base font-bold text-[#12203A] flex items-center gap-2">
+            <Target className="h-4 w-4 text-[#2767B5]" /> Your Career Target
           </h2>
+          <button
+            onClick={() => setDrawerOpen(true)}
+            className="text-xs font-semibold text-[#2767B5] hover:underline"
+          >
+            Update Preferences →
+          </button>
+        </div>
+
+        <div className="grid sm:grid-cols-2 lg:grid-cols-4 gap-4 text-sm">
+          <div className="p-3.5 rounded-xl bg-slate-50">
+            <div className="text-xs text-slate-500 mb-1">Target Roles</div>
+            <div className="font-semibold text-[#12203A]">{targetRoles || 'Not set yet'}</div>
+          </div>
+          <div className="p-3.5 rounded-xl bg-slate-50">
+            <div className="text-xs text-slate-500 mb-1">Work Style &amp; Type</div>
+            <div className="font-semibold text-[#12203A] capitalize">
+              {workPreference} · {employmentTypes || 'Flexible'}
+            </div>
+          </div>
+          <div className="p-3.5 rounded-xl bg-slate-50">
+            <div className="text-xs text-slate-500 mb-1">Preferred Locations</div>
+            <div className="font-semibold text-[#12203A]">{preferredLocations || 'Open to any'}</div>
+          </div>
+          <div className="p-3.5 rounded-xl bg-slate-50">
+            <div className="text-xs text-slate-500 mb-1">Skills to Learn Next</div>
+            <div className="font-semibold text-[#12203A]">{targetSkills || 'Explore paths below'}</div>
+          </div>
+        </div>
+      </div>
+
+      {/* Career Explorer & Comparison */}
+      <div className="grid lg:grid-cols-12 gap-6">
+        <div className="lg:col-span-6 bg-white rounded-2xl border border-slate-200 p-6 shadow-sm space-y-3">
           <div>
-            <label className="block text-xs font-semibold text-slate-600 mb-1">Target Job Roles</label>
+            <h3 className="text-base font-bold text-[#12203A] flex items-center gap-2">
+              <Compass className="h-4 w-4 text-[#1AA097]" /> Recommended Career Paths
+            </h3>
+            <p className="text-xs text-slate-500 mt-0.5">
+              Click any 2 or 3 roles below to compare required skills side-by-side.
+            </p>
+          </div>
+          <div className="space-y-3 max-h-[420px] overflow-y-auto pr-1">
+            {recommendations.map((occ) => {
+              const selected = selectedOccIds.includes(occ.id);
+              return (
+                <div
+                  key={occ.id}
+                  onClick={() => toggleOcc(occ.id)}
+                  className={`p-4 rounded-xl border cursor-pointer transition-all ${
+                    selected
+                      ? 'bg-blue-50/70 border-[#2767B5]'
+                      : 'bg-slate-50 border-slate-200/80 hover:border-slate-300'
+                  }`}
+                >
+                  <div className="flex items-start justify-between gap-3">
+                    <div>
+                      <div className="font-bold text-[#12203A] text-sm">{occ.title}</div>
+                      <p className="text-xs text-slate-500 mt-1 line-clamp-2">{occ.description}</p>
+                    </div>
+                    <span className="rounded-full bg-teal-50 text-[#0F766E] border border-teal-200 px-2.5 py-0.5 text-xs font-bold shrink-0">
+                      {occ.readinessPct}% Match
+                    </span>
+                  </div>
+                </div>
+              );
+            })}
+          </div>
+        </div>
+
+        <div className="lg:col-span-6 bg-white rounded-2xl border border-slate-200 p-6 shadow-sm space-y-4">
+          <h3 className="text-base font-bold text-[#12203A] flex items-center gap-2">
+            <Layers className="h-4 w-4 text-[#2767B5]" /> Side-by-Side Comparison
+          </h3>
+          <div className="space-y-4">
+            {comparedOccs.map((occ) => (
+              <div key={occ.id} className="p-4 rounded-xl bg-slate-50 border border-slate-200 space-y-2.5">
+                <div className="flex items-center justify-between">
+                  <div className="font-bold text-[#12203A] text-sm">{occ.title}</div>
+                  <span className="text-xs font-semibold text-[#2767B5]">{occ.readinessPct}% Ready</span>
+                </div>
+                <div className="text-xs">
+                  <span className="font-semibold text-emerald-700">You Have ({occ.matchedSkills.length}): </span>
+                  {occ.matchedSkills.map((s) => s.name).join(', ') || 'None yet'}
+                </div>
+                <div className="text-xs">
+                  <span className="font-semibold text-amber-800">To Learn ({occ.missingSkills.length}): </span>
+                  {occ.missingSkills.map((s) => s.name).join(', ') || 'None'}
+                </div>
+                <Link
+                  to="/student/skill-gap"
+                  className="inline-flex items-center gap-1 text-xs font-semibold text-[#2767B5] hover:underline"
+                >
+                  Open Skill Gap Plan <ArrowRight className="h-3 w-3" />
+                </Link>
+              </div>
+            ))}
+          </div>
+        </div>
+      </div>
+
+      <SlideDrawer
+        open={drawerOpen}
+        onClose={() => setDrawerOpen(false)}
+        title="Edit Career Goals"
+        subtitle="We use these preferences to rank jobs and career suggestions."
+      >
+        <form onSubmit={handleSave} className="space-y-4">
+          <div>
+            <label className="block text-xs font-semibold text-slate-700 mb-1">Target Job Roles</label>
             <input
               value={targetRoles}
               onChange={(e) => setTargetRoles(e.target.value)}
-              placeholder="Full Stack Developer, Backend Developer"
-              className="w-full rounded-xl border border-slate-300 px-3 py-2 text-sm"
+              placeholder="Full Stack Developer, Backend Engineer"
+              className="w-full rounded-xl border border-slate-300 px-3.5 py-2 text-sm"
             />
           </div>
           <div>
-            <label className="block text-xs font-semibold text-slate-600 mb-1">Preferred Industries</label>
+            <label className="block text-xs font-semibold text-slate-700 mb-1">Preferred Industries</label>
             <input
               value={preferredIndustries}
               onChange={(e) => setPreferredIndustries(e.target.value)}
-              placeholder="Software Development, FinTech, Cloud"
-              className="w-full rounded-xl border border-slate-300 px-3 py-2 text-sm"
+              placeholder="Software, FinTech, Cloud"
+              className="w-full rounded-xl border border-slate-300 px-3.5 py-2 text-sm"
             />
           </div>
           <div>
-            <label className="block text-xs font-semibold text-slate-600 mb-1">Preferred Locations</label>
+            <label className="block text-xs font-semibold text-slate-700 mb-1">Preferred Locations</label>
             <input
               value={preferredLocations}
               onChange={(e) => setPreferredLocations(e.target.value)}
-              placeholder="Bengaluru, Hyderabad, Austin, Remote"
-              className="w-full rounded-xl border border-slate-300 px-3 py-2 text-sm"
+              placeholder="Bengaluru, Hyderabad, Remote"
+              className="w-full rounded-xl border border-slate-300 px-3.5 py-2 text-sm"
             />
           </div>
           <div className="grid grid-cols-2 gap-3">
             <div>
-              <label className="block text-xs font-semibold text-slate-600 mb-1">Work Mode</label>
+              <label className="block text-xs font-semibold text-slate-700 mb-1">Work Mode</label>
               <select
                 value={workPreference}
                 onChange={(e) => setWorkPreference(e.target.value as typeof workPreference)}
@@ -164,7 +283,7 @@ export function CareerPreferencesPage() {
               </select>
             </div>
             <div>
-              <label className="block text-xs font-semibold text-slate-600 mb-1">Expected Graduation</label>
+              <label className="block text-xs font-semibold text-slate-700 mb-1">Graduation Date</label>
               <input
                 type="date"
                 value={expectedGraduation}
@@ -174,136 +293,31 @@ export function CareerPreferencesPage() {
             </div>
           </div>
           <div>
-            <label className="block text-xs font-semibold text-slate-600 mb-1">Employment Types</label>
+            <label className="block text-xs font-semibold text-slate-700 mb-1">Employment Types</label>
             <input
               value={employmentTypes}
               onChange={(e) => setEmploymentTypes(e.target.value)}
               placeholder="Internship, Full-time"
-              className="w-full rounded-xl border border-slate-300 px-3 py-2 text-sm"
+              className="w-full rounded-xl border border-slate-300 px-3.5 py-2 text-sm"
             />
           </div>
           <div>
-            <label className="block text-xs font-semibold text-slate-600 mb-1">Target Skills to Learn</label>
+            <label className="block text-xs font-semibold text-slate-700 mb-1">Target Skills to Learn</label>
             <input
               value={targetSkills}
               onChange={(e) => setTargetSkills(e.target.value)}
-              placeholder="Kubernetes, System Design, GraphQL"
-              className="w-full rounded-xl border border-slate-300 px-3 py-2 text-sm"
+              placeholder="Docker, Kubernetes, System Design"
+              className="w-full rounded-xl border border-slate-300 px-3.5 py-2 text-sm"
             />
           </div>
-
           <button
             type="submit"
-            className="w-full inline-flex items-center justify-center gap-2 rounded-xl bg-[#2767B5] hover:bg-blue-600 px-4 py-2.5 text-sm font-semibold text-white"
+            className="w-full inline-flex items-center justify-center gap-2 rounded-xl bg-[#2767B5] hover:bg-blue-600 py-2.5 text-sm font-semibold text-white"
           >
-            <Save className="h-4 w-4" /> Save Career Preferences
+            <CheckCircle2 className="h-4 w-4" /> Save Preferences
           </button>
         </form>
-
-        {/* AI O*NET Occupation Recommendations */}
-        <div className="lg:col-span-7 bg-white rounded-2xl border border-slate-200/80 p-6 shadow-sm space-y-4">
-          <div>
-            <h2 className="font-bold text-[#12203A] flex items-center gap-2">
-              <Compass className="h-4 w-4 text-[#1AA097]" /> Recommended O*NET Occupations
-            </h2>
-            <p className="text-xs text-slate-500 mt-0.5">
-              Ranked by skill readiness and target role fit. Select up to 3 to compare paths below.
-            </p>
-          </div>
-          <div className="space-y-3 max-h-[430px] overflow-y-auto pr-1">
-            {recommendations.map((occ) => {
-              const selected = selectedOccIds.includes(occ.id);
-              return (
-                <div
-                  key={occ.id}
-                  onClick={() => toggleOcc(occ.id)}
-                  className={`p-4 rounded-xl border cursor-pointer transition-all ${
-                    selected
-                      ? 'bg-[#2767B5]/5 border-[#2767B5]'
-                      : 'bg-[#F1F5F9] border-slate-200 hover:border-slate-300'
-                  }`}
-                >
-                  <div className="flex items-start justify-between gap-3">
-                    <div>
-                      <div className="flex items-center gap-2">
-                        <span className="font-bold text-[#12203A] text-sm">{occ.title}</span>
-                        <span className="text-[11px] font-mono text-slate-500">{occ.socCode}</span>
-                      </div>
-                      <p className="text-xs text-slate-600 mt-1 line-clamp-2">{occ.description}</p>
-                    </div>
-                    <div className="text-right shrink-0">
-                      <span className="inline-block rounded-full bg-[#1AA097]/15 text-[#0F766E] px-2.5 py-0.5 text-xs font-bold">
-                        {occ.readinessPct}% Ready
-                      </span>
-                      <div className="text-[11px] text-slate-500 mt-1">
-                        {selected ? '✓ Selected for comparison' : 'Click to compare'}
-                      </div>
-                    </div>
-                  </div>
-                </div>
-              );
-            })}
-          </div>
-        </div>
-      </div>
-
-      {/* Career-Path Side-by-Side Comparison */}
-      <div className="bg-white rounded-2xl border border-slate-200/80 p-6 shadow-sm">
-        <h2 className="font-bold text-[#12203A] flex items-center gap-2 mb-4">
-          <Layers className="h-4 w-4 text-[#2767B5]" /> Career-Path &amp; Occupation Skill Requirements Comparison
-        </h2>
-        <div className="grid md:grid-cols-3 gap-4">
-          {comparedOccs.map((occ) => (
-            <div key={occ.id} className="p-4 rounded-xl bg-[#F1F5F9] border border-slate-200 space-y-3">
-              <div>
-                <div className="font-bold text-[#12203A] text-sm">{occ.title}</div>
-                <div className="text-[11px] text-slate-500">
-                  SOC {occ.socCode} · Job Zone {occ.jobZone} · Readiness {occ.readinessPct}%
-                </div>
-              </div>
-              <div>
-                <div className="text-[11px] font-bold text-emerald-700 mb-1">
-                  Your Matched Skills ({occ.matchedSkills.length})
-                </div>
-                <div className="flex flex-wrap gap-1">
-                  {occ.matchedSkills.map((s) => (
-                    <span
-                      key={s.skillId}
-                      className="inline-flex items-center gap-1 rounded bg-emerald-100 text-emerald-800 px-2 py-0.5 text-[11px]"
-                    >
-                      <CheckCircle2 className="h-2.5 w-2.5" /> {s.name}
-                    </span>
-                  ))}
-                  {occ.matchedSkills.length === 0 && (
-                    <span className="text-[11px] text-slate-400">None yet</span>
-                  )}
-                </div>
-              </div>
-              <div>
-                <div className="text-[11px] font-bold text-amber-800 mb-1">
-                  Required to Develop ({occ.missingSkills.length})
-                </div>
-                <div className="flex flex-wrap gap-1">
-                  {occ.missingSkills.map((s) => (
-                    <span
-                      key={s.skillId}
-                      className="rounded bg-white border border-amber-200 text-amber-900 px-2 py-0.5 text-[11px]"
-                    >
-                      {s.name}
-                    </span>
-                  ))}
-                </div>
-              </div>
-              <Link
-                to="/student/skill-gap"
-                className="inline-flex items-center gap-1 text-xs font-semibold text-[#2767B5] hover:underline pt-1"
-              >
-                Analyze Detailed Gap <ArrowRight className="h-3 w-3" />
-              </Link>
-            </div>
-          ))}
-        </div>
-      </div>
+      </SlideDrawer>
     </DashboardLayout>
   );
 }

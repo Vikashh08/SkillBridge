@@ -1,20 +1,16 @@
-import { useEffect, useState } from 'react';
+import { useState, useEffect } from 'react';
 import { Link } from 'react-router-dom';
 import {
   Activity,
   AlertTriangle,
   ArrowRight,
-  Award,
   BookOpen,
   Briefcase,
-  Calendar,
   CheckCircle2,
   Compass,
-  FileText,
   FolderGit2,
   Sparkles,
   Target,
-  TrendingUp,
 } from 'lucide-react';
 import {
   Area,
@@ -40,12 +36,10 @@ interface DashboardData {
     verifiedAssessedSkills: number;
     potentialJobMatches: number;
     skillsToDevelop: number;
-    portfolioItems: number;
     projectsCount: number;
     certificationsCount: number;
     achievementsCount: number;
     applicationsCount: number;
-    pendingReviewCount: number;
     learningCompleted: number;
     learningInProgress: number;
   };
@@ -87,6 +81,7 @@ interface DashboardData {
 export function StudentOverviewPage() {
   const { user } = useAuth();
   const [data, setData] = useState<DashboardData | null>(null);
+  const [insightTab, setInsightTab] = useState<'categories' | 'timeline' | 'reminders'>('categories');
 
   useEffect(() => {
     apiRequest<DashboardData>('/api/students/me/dashboard')
@@ -95,299 +90,312 @@ export function StudentOverviewPage() {
   }, []);
 
   const m = data?.metrics;
+  const alertCount = (data?.expiringCerts.length ?? 0) + (data?.upcomingDeadlines.length ?? 0);
 
   return (
     <DashboardLayout
-      title={`Welcome back, ${user?.fullName.split(' ')[0] ?? 'Student'}!`}
-      subtitle="Unified Student Portal Dashboard — real-time O*NET skill readiness, timeline growth, recommended opportunities, and reminders"
+      title={`Welcome back, ${user?.fullName.split(' ')[0] ?? 'Student'}`}
+      subtitle="Here is a quick summary of your profile, skills, and job readiness."
     >
-      {/* Next Recommended Action */}
+      {/* 1. Primary Recommended Step */}
       {data?.nextAction && (
-        <div className="mb-6 rounded-2xl bg-gradient-to-r from-[#12203A] to-[#1B3159] text-white p-6 flex flex-col sm:flex-row sm:items-center justify-between gap-4 shadow-sm">
+        <div className="mb-6 rounded-2xl bg-[#12203A] text-white p-6 flex flex-col sm:flex-row sm:items-center justify-between gap-4 shadow-sm">
           <div>
-            <div className="inline-flex items-center gap-1.5 text-xs font-bold uppercase tracking-wider text-[#1AA097]">
-              <Sparkles className="h-3.5 w-3.5" /> Next Recommended Action
+            <div className="inline-flex items-center gap-1.5 text-xs font-semibold text-[#1AA097]">
+              <Sparkles className="h-3.5 w-3.5" /> Recommended Next Step
             </div>
             <h2 className="text-lg font-bold mt-1">{data.nextAction.title}</h2>
-            <p className="text-sm text-slate-300 mt-1">{data.nextAction.description}</p>
+            <p className="text-sm text-slate-300 mt-0.5">{data.nextAction.description}</p>
           </div>
           <Link
             to={data.nextAction.href}
             className="inline-flex items-center gap-2 rounded-xl bg-[#2767B5] hover:bg-blue-600 px-4 py-2.5 text-sm font-semibold text-white shrink-0"
           >
-            Take Action <ArrowRight className="h-4 w-4" />
+            Continue <ArrowRight className="h-4 w-4" />
           </Link>
         </div>
       )}
 
-      {/* Profile Completion + Target-Role Readiness */}
-      <div className="grid lg:grid-cols-2 gap-5 mb-6">
-        <div className="bg-white rounded-2xl border border-slate-200/80 p-5 shadow-sm flex flex-col justify-between gap-3">
-          <div className="flex items-center justify-between">
-            <div>
-              <div className="text-xs font-bold uppercase tracking-wider text-[#2767B5]">
-                Profile Completeness
-              </div>
-              <div className="text-2xl font-bold text-[#12203A] mt-0.5">
-                {m ? `${m.profileCompletionPct}%` : '—'} Complete
-              </div>
-            </div>
+      {/* 2. Progress Bars: Profile + Target Role */}
+      <div className="grid md:grid-cols-2 gap-5 mb-6">
+        <div className="bg-white rounded-2xl border border-slate-200 p-5 shadow-sm">
+          <div className="flex items-center justify-between mb-2">
+            <span className="text-xs font-semibold text-slate-500">Profile Completeness</span>
             <Link to="/student/profile" className="text-xs font-semibold text-[#2767B5] hover:underline">
-              Complete Profile →
+              Update Profile →
             </Link>
           </div>
-          <div className="w-full bg-slate-200 rounded-full h-3 overflow-hidden">
+          <div className="text-2xl font-bold text-[#12203A] mb-2">
+            {m ? `${m.profileCompletionPct}%` : '—'}
+          </div>
+          <div className="w-full bg-slate-100 rounded-full h-2.5 overflow-hidden">
             <div
-              className="bg-gradient-to-r from-[#2767B5] to-[#1AA097] h-3 rounded-full transition-all"
+              className="bg-[#2767B5] h-2.5 rounded-full transition-all"
               style={{ width: `${m?.profileCompletionPct ?? 0}%` }}
             />
           </div>
         </div>
 
-        <div className="bg-white rounded-2xl border border-slate-200/80 p-5 shadow-sm flex flex-col justify-between gap-3">
-          <div className="flex items-center justify-between">
-            <div>
-              <div className="text-xs font-bold uppercase tracking-wider text-[#1AA097] flex items-center gap-1">
-                <Target className="h-3.5 w-3.5" /> Target-Role Readiness
-              </div>
-              <div className="text-2xl font-bold text-[#12203A] mt-0.5">
-                {data?.roleReadiness ? `${data.roleReadiness.readinessPct}%` : '—'}{' '}
-                <span className="text-sm font-medium text-slate-500">
-                  ({data?.roleReadiness?.roleTitle ?? 'Target Role'})
-                </span>
-              </div>
-            </div>
+        <div className="bg-white rounded-2xl border border-slate-200 p-5 shadow-sm">
+          <div className="flex items-center justify-between mb-2">
+            <span className="text-xs font-semibold text-slate-500 flex items-center gap-1">
+              <Target className="h-3.5 w-3.5 text-[#1AA097]" /> Target Role Readiness
+            </span>
             <Link to="/student/career-preferences" className="text-xs font-semibold text-[#1AA097] hover:underline">
-              Compare Paths →
+              Change Role →
             </Link>
           </div>
-          <div className="w-full bg-slate-200 rounded-full h-3 overflow-hidden">
+          <div className="flex items-baseline gap-2 mb-2">
+            <span className="text-2xl font-bold text-[#12203A]">
+              {data?.roleReadiness ? `${data.roleReadiness.readinessPct}%` : '—'}
+            </span>
+            <span className="text-xs text-slate-500 truncate">
+              for {data?.roleReadiness?.roleTitle ?? 'Target Role'}
+            </span>
+          </div>
+          <div className="w-full bg-slate-100 rounded-full h-2.5 overflow-hidden">
             <div
-              className="bg-[#1AA097] h-3 rounded-full transition-all"
+              className="bg-[#1AA097] h-2.5 rounded-full transition-all"
               style={{ width: `${data?.roleReadiness?.readinessPct ?? 0}%` }}
             />
           </div>
         </div>
       </div>
 
-      {/* KPI Cards */}
+      {/* 3. Four Simple KPI Cards */}
       <div className="grid sm:grid-cols-2 lg:grid-cols-4 gap-4 mb-6">
-        <Link to="/student/skills" className="bg-white rounded-2xl p-5 border border-slate-200/80 shadow-sm hover:border-[#2767B5]/40 transition-colors">
-          <div className="flex items-center justify-between text-slate-500 text-xs font-medium">
-            <span>Total &amp; Verified Skills</span>
+        <Link
+          to="/student/skills"
+          className="bg-white rounded-2xl p-5 border border-slate-200 shadow-sm hover:border-[#2767B5]/40 transition-all"
+        >
+          <div className="flex items-center justify-between text-slate-500 text-xs font-semibold">
+            <span>My Skills</span>
             <CheckCircle2 className="h-4 w-4 text-[#1AA097]" />
           </div>
           <div className="text-3xl font-bold text-[#12203A] mt-2">{m ? m.totalSkills : '—'}</div>
           <div className="text-xs text-slate-500 mt-1">
-            {m?.verifiedOrEvidencedSkills ?? 0} evidenced · {m?.verifiedAssessedSkills ?? 0} assessed
+            {m?.verifiedAssessedSkills ?? 0} verified · {m?.verifiedOrEvidencedSkills ?? 0} with proof
           </div>
         </Link>
 
-        <Link to="/student/projects" className="bg-white rounded-2xl p-5 border border-slate-200/80 shadow-sm hover:border-[#2767B5]/40 transition-colors">
-          <div className="flex items-center justify-between text-slate-500 text-xs font-medium">
-            <span>Projects &amp; Credentials</span>
+        <Link
+          to="/student/projects"
+          className="bg-white rounded-2xl p-5 border border-slate-200 shadow-sm hover:border-[#2767B5]/40 transition-all"
+        >
+          <div className="flex items-center justify-between text-slate-500 text-xs font-semibold">
+            <span>Portfolio Items</span>
             <FolderGit2 className="h-4 w-4 text-[#2767B5]" />
           </div>
           <div className="text-3xl font-bold text-[#12203A] mt-2">
-            {m ? m.projectsCount + m.certificationsCount : '—'}
+            {m ? m.projectsCount + m.certificationsCount + m.achievementsCount : '—'}
           </div>
           <div className="text-xs text-slate-500 mt-1">
             {m?.projectsCount ?? 0} projects · {m?.certificationsCount ?? 0} certs · {m?.achievementsCount ?? 0} awards
           </div>
         </Link>
 
-        <Link to="/student/jobs" className="bg-white rounded-2xl p-5 border border-slate-200/80 shadow-sm hover:border-[#2767B5]/40 transition-colors">
-          <div className="flex items-center justify-between text-slate-500 text-xs font-medium">
-            <span>Job Matches &amp; Gaps</span>
+        <Link
+          to="/student/jobs"
+          className="bg-white rounded-2xl p-5 border border-slate-200 shadow-sm hover:border-[#2767B5]/40 transition-all"
+        >
+          <div className="flex items-center justify-between text-slate-500 text-xs font-semibold">
+            <span>Matching Jobs</span>
             <Briefcase className="h-4 w-4 text-[#1AA097]" />
           </div>
           <div className="text-3xl font-bold text-[#12203A] mt-2">{m ? m.potentialJobMatches : '—'}</div>
           <div className="text-xs text-slate-500 mt-1">
-            {m?.skillsToDevelop ?? 0} skill gap(s) · {m?.applicationsCount ?? 0} applied
+            {m?.applicationsCount ?? 0} active application(s)
           </div>
         </Link>
 
-        <Link to="/student/roadmap" className="bg-white rounded-2xl p-5 border border-slate-200/80 shadow-sm hover:border-[#2767B5]/40 transition-colors">
-          <div className="flex items-center justify-between text-slate-500 text-xs font-medium">
-            <span>Learning Progress</span>
+        <Link
+          to="/student/roadmap"
+          className="bg-white rounded-2xl p-5 border border-slate-200 shadow-sm hover:border-[#2767B5]/40 transition-all"
+        >
+          <div className="flex items-center justify-between text-slate-500 text-xs font-semibold">
+            <span>Courses Completed</span>
             <Compass className="h-4 w-4 text-[#2767B5]" />
           </div>
           <div className="text-3xl font-bold text-[#12203A] mt-2">{m ? m.learningCompleted : '—'}</div>
           <div className="text-xs text-slate-500 mt-1">
-            {m?.learningCompleted ?? 0} completed · {m?.learningInProgress ?? 0} in progress
+            {m?.learningInProgress ?? 0} in progress · {m?.skillsToDevelop ?? 0} gaps left
           </div>
         </Link>
       </div>
 
-      {/* Charts Row */}
-      <div className="grid lg:grid-cols-12 gap-6 mb-6">
-        <div className="lg:col-span-6 bg-white rounded-2xl p-6 border border-slate-200/80 shadow-sm">
-          <h2 className="text-base font-bold text-[#12203A] mb-1 flex items-center gap-2">
-            <Award className="h-4 w-4 text-[#1AA097]" /> Skill Category Distribution
-          </h2>
-          <p className="text-xs text-slate-500 mb-4">Confirmed O*NET skills across categories.</p>
-          <div className="h-52 w-full">
-            <ResponsiveContainer width="100%" height="100%">
-              <BarChart data={data?.skillCategories ?? []}>
-                <CartesianGrid strokeDasharray="3 3" stroke="#E2E8F0" />
-                <XAxis dataKey="category" tick={{ fontSize: 12 }} />
-                <YAxis allowDecimals={false} tick={{ fontSize: 12 }} />
-                <Tooltip />
-                <Bar dataKey="count" name="Skills" fill="#2767B5" radius={[6, 6, 0, 0]} />
-              </BarChart>
-            </ResponsiveContainer>
-          </div>
-        </div>
-
-        <div className="lg:col-span-6 bg-white rounded-2xl p-6 border border-slate-200/80 shadow-sm">
-          <h2 className="text-base font-bold text-[#12203A] mb-1 flex items-center gap-2">
-            <TrendingUp className="h-4 w-4 text-[#2767B5]" /> Skill Development Timeline
-          </h2>
-          <p className="text-xs text-slate-500 mb-4">Cumulative confirmed vs verified/evidenced growth.</p>
-          <div className="h-52 w-full">
-            <ResponsiveContainer width="100%" height="100%">
-              <AreaChart data={data?.skillTimeline ?? []}>
-                <CartesianGrid strokeDasharray="3 3" stroke="#E2E8F0" />
-                <XAxis dataKey="label" tick={{ fontSize: 11 }} />
-                <YAxis allowDecimals={false} tick={{ fontSize: 12 }} />
-                <Tooltip />
-                <Area type="monotone" dataKey="totalSkills" name="Total Skills" stroke="#2767B5" fill="#2767B5" fillOpacity={0.15} />
-                <Area type="monotone" dataKey="verifiedSkills" name="Evidenced/Verified" stroke="#1AA097" fill="#1AA097" fillOpacity={0.25} />
-              </AreaChart>
-            </ResponsiveContainer>
-          </div>
-        </div>
-      </div>
-
-      {/* Opportunities + Recommended Courses */}
-      <div className="grid lg:grid-cols-12 gap-6 mb-6">
-        <div className="lg:col-span-7 bg-white rounded-2xl p-6 border border-slate-200/80 shadow-sm">
-          <div className="flex items-center justify-between mb-4">
-            <h2 className="text-base font-bold text-[#12203A] flex items-center gap-2">
-              <FileText className="h-4 w-4 text-[#2767B5]" /> Recommended Jobs &amp; Internships
-            </h2>
-            <Link to="/student/skill-gap" className="text-xs font-semibold text-[#2767B5] hover:underline">
-              Detailed Gap Analysis →
-            </Link>
-          </div>
-          <div className="space-y-3">
-            {data?.topOpportunities.map((job) => (
-              <div
-                key={job.id}
-                className="flex flex-col sm:flex-row sm:items-center justify-between gap-3 p-4 rounded-xl bg-[#F1F5F9] border border-slate-200"
-              >
-                <div>
-                  <div className="font-semibold text-[#12203A] text-sm">{job.title}</div>
-                  <div className="text-xs text-slate-600">
-                    {job.company_name} · {job.opportunity_type.replace('_', ' ')}
-                  </div>
-                </div>
-                <div className="flex items-center gap-3">
-                  <span className="text-xs font-semibold text-[#1AA097] bg-[#1AA097]/15 px-2.5 py-1 rounded-full">
-                    {job.matched_req}/{job.total_req} skills matched
-                  </span>
-                  <Link
-                    to={`/student/skill-gap?jobId=${job.id}`}
-                    className="text-xs font-semibold text-[#2767B5] hover:underline"
-                  >
-                    Analyze →
-                  </Link>
-                </div>
-              </div>
-            ))}
-          </div>
-        </div>
-
-        <div className="lg:col-span-5 bg-white rounded-2xl p-6 border border-slate-200/80 shadow-sm space-y-3">
-          <div className="flex items-center justify-between">
-            <h2 className="text-base font-bold text-[#12203A] flex items-center gap-2">
-              <BookOpen className="h-4 w-4 text-[#1AA097]" /> Recommended Courses
-            </h2>
-            <Link to="/student/roadmap" className="text-xs font-semibold text-[#1AA097] hover:underline">
-              Open Roadmap →
-            </Link>
-          </div>
-          {(data?.recommendedCourses ?? []).length === 0 ? (
-            <p className="text-xs text-slate-500">All seeded target skill resources are covered!</p>
-          ) : (
-            data?.recommendedCourses.map((c) => (
-              <a
-                key={c.id}
-                href={c.url}
-                target="_blank"
-                rel="noreferrer"
-                className="block p-3 rounded-xl bg-[#F1F5F9] border border-slate-200 hover:border-[#1AA097] transition-colors text-xs"
-              >
-                <div className="font-semibold text-[#12203A]">{c.title}</div>
-                <div className="text-slate-600 mt-0.5">
-                  {c.provider} · {c.difficulty} · Targets <span className="text-[#2767B5] font-medium">{c.skill_name}</span>
-                </div>
-              </a>
-            ))
-          )}
-        </div>
-      </div>
-
-      {/* Bottom Row: Resume Suggestions, Deadlines & Reminders, Recent Activity */}
-      <div className="grid md:grid-cols-3 gap-6">
-        <div className="bg-white rounded-2xl p-5 border border-slate-200/80 shadow-sm space-y-2.5">
-          <div className="flex items-center justify-between">
-            <h3 className="font-bold text-sm text-[#12203A] flex items-center gap-1.5">
-              <Sparkles className="h-4 w-4 text-amber-500" /> Resume &amp; Profile Tips
-            </h3>
-            <Link to="/student/resumes" className="text-xs text-[#2767B5] font-semibold hover:underline">
-              Resumes →
-            </Link>
-          </div>
-          {(data?.resumeSuggestions ?? []).length === 0 ? (
-            <p className="text-xs text-[#1AA097] font-medium">Your profile &amp; resume look complete!</p>
-          ) : (
-            <ul className="space-y-1.5 text-xs text-slate-600 list-disc list-inside">
-              {data?.resumeSuggestions.slice(0, 4).map((tip, i) => <li key={i}>{tip}</li>)}
-            </ul>
-          )}
-        </div>
-
-        <div className="bg-white rounded-2xl p-5 border border-slate-200/80 shadow-sm space-y-2.5">
-          <h3 className="font-bold text-sm text-[#12203A] flex items-center gap-1.5">
-            <Calendar className="h-4 w-4 text-[#2767B5]" /> Deadlines &amp; Expiry Alerts
-          </h3>
-          {(data?.expiringCerts ?? []).map((cert) => (
-            <div key={cert.id} className="p-2 rounded-lg bg-amber-50 border border-amber-200 text-xs flex items-center gap-2 text-amber-900">
-              <AlertTriangle className="h-3.5 w-3.5 shrink-0" />
-              <span>
-                {cert.title}: {cert.daysLeft < 0 ? 'Expired' : `${cert.daysLeft}d left`}
-              </span>
+      {/* 4. Two Clean Columns: Opportunities & Courses | Tabbed Charts & Alerts */}
+      <div className="grid lg:grid-cols-12 gap-6">
+        <div className="lg:col-span-7 space-y-6">
+          <div className="bg-white rounded-2xl p-6 border border-slate-200 shadow-sm">
+            <div className="flex items-center justify-between mb-4">
+              <h2 className="text-base font-bold text-[#12203A]">Top Matching Opportunities</h2>
+              <Link to="/student/jobs" className="text-xs font-semibold text-[#2767B5] hover:underline">
+                View All Jobs →
+              </Link>
             </div>
-          ))}
-          {(data?.upcomingDeadlines ?? []).length === 0 && (data?.expiringCerts ?? []).length === 0 ? (
-            <p className="text-xs text-slate-500">No urgent deadlines or expiring certificates.</p>
-          ) : (
-            data?.upcomingDeadlines.map((d) => (
-              <div key={d.id} className="p-2 rounded-lg bg-[#F1F5F9] text-xs">
-                <div className="font-semibold text-[#12203A]">{d.title}</div>
-                <div className="text-slate-500">
-                  {d.companyName} · Closes {d.deadline}
-                </div>
+            <div className="space-y-3">
+              {(data?.topOpportunities ?? []).length === 0 ? (
+                <p className="text-sm text-slate-500">No published jobs yet.</p>
+              ) : (
+                data?.topOpportunities.map((job) => (
+                  <div
+                    key={job.id}
+                    className="flex flex-col sm:flex-row sm:items-center justify-between gap-3 p-4 rounded-xl bg-slate-50 border border-slate-200/80"
+                  >
+                    <div>
+                      <div className="font-semibold text-[#12203A] text-sm">{job.title}</div>
+                      <div className="text-xs text-slate-500 capitalize">
+                        {job.company_name} · {job.opportunity_type.replace('_', ' ')}
+                      </div>
+                    </div>
+                    <div className="flex items-center gap-3 shrink-0">
+                      <span className="text-xs font-semibold text-[#0F766E] bg-teal-50 border border-teal-200 px-2.5 py-1 rounded-full">
+                        {job.matched_req}/{job.total_req} skills matched
+                      </span>
+                      <Link
+                        to={`/student/skill-gap?jobId=${job.id}`}
+                        className="text-xs font-semibold text-[#2767B5] hover:underline"
+                      >
+                        Check Gap →
+                      </Link>
+                    </div>
+                  </div>
+                ))
+              )}
+            </div>
+          </div>
+
+          <div className="bg-white rounded-2xl p-6 border border-slate-200 shadow-sm">
+            <div className="flex items-center justify-between mb-4">
+              <h2 className="text-base font-bold text-[#12203A] flex items-center gap-2">
+                <BookOpen className="h-4 w-4 text-[#1AA097]" /> Recommended Courses
+              </h2>
+              <Link to="/student/roadmap" className="text-xs font-semibold text-[#1AA097] hover:underline">
+                Full Roadmap →
+              </Link>
+            </div>
+            {(data?.recommendedCourses ?? []).length === 0 ? (
+              <p className="text-sm text-slate-500">Great job — you already cover all recommended courses!</p>
+            ) : (
+              <div className="grid sm:grid-cols-2 gap-3">
+                {data?.recommendedCourses.map((c) => (
+                  <a
+                    key={c.id}
+                    href={c.url}
+                    target="_blank"
+                    rel="noreferrer"
+                    className="p-3.5 rounded-xl bg-slate-50 border border-slate-200/80 hover:border-[#2767B5] transition-colors"
+                  >
+                    <div className="font-semibold text-[#12203A] text-sm line-clamp-1">{c.title}</div>
+                    <div className="text-xs text-slate-500 mt-1">
+                      {c.provider} · Teaches <span className="text-[#2767B5] font-medium">{c.skill_name}</span>
+                    </div>
+                  </a>
+                ))}
               </div>
-            ))
-          )}
+            )}
+          </div>
         </div>
 
-        <div className="bg-white rounded-2xl p-5 border border-slate-200/80 shadow-sm space-y-2.5">
-          <h3 className="font-bold text-sm text-[#12203A] flex items-center gap-1.5">
-            <Activity className="h-4 w-4 text-[#1AA097]" /> Recent Profile Activity
-          </h3>
-          {(data?.recentActivity ?? []).length === 0 ? (
-            <p className="text-xs text-slate-500">No recent profile edits logged.</p>
-          ) : (
-            <div className="space-y-2">
-              {data?.recentActivity.map((act) => (
-                <div key={act.id} className="text-xs p-2 rounded-lg bg-[#F1F5F9]">
-                  <div className="font-medium text-[#12203A]">{act.summary}</div>
-                  <div className="text-[11px] text-slate-500">{new Date(act.created_at).toLocaleDateString()}</div>
+        {/* Right: Single Clean Tabbed Panel for Charts, Reminders, Activity */}
+        <div className="lg:col-span-5 bg-white rounded-2xl p-6 border border-slate-200 shadow-sm flex flex-col">
+          <div className="flex items-center gap-1 bg-slate-100 p-1 rounded-xl mb-5">
+            <button
+              onClick={() => setInsightTab('categories')}
+              className={`flex-1 py-1.5 rounded-lg text-xs font-semibold transition-colors ${
+                insightTab === 'categories' ? 'bg-white text-[#12203A] shadow-xs' : 'text-slate-500'
+              }`}
+            >
+              Skill Mix
+            </button>
+            <button
+              onClick={() => setInsightTab('timeline')}
+              className={`flex-1 py-1.5 rounded-lg text-xs font-semibold transition-colors ${
+                insightTab === 'timeline' ? 'bg-white text-[#12203A] shadow-xs' : 'text-slate-500'
+              }`}
+            >
+              Growth
+            </button>
+            <button
+              onClick={() => setInsightTab('reminders')}
+              className={`flex-1 py-1.5 rounded-lg text-xs font-semibold transition-colors ${
+                insightTab === 'reminders' ? 'bg-white text-[#12203A] shadow-xs' : 'text-slate-500'
+              }`}
+            >
+              Reminders {alertCount > 0 ? `(${alertCount})` : ''}
+            </button>
+          </div>
+
+          {insightTab === 'categories' && (
+            <div className="flex-1 flex flex-col">
+              <p className="text-xs text-slate-500 mb-3">Your confirmed skills grouped by category.</p>
+              <div className="h-56 w-full">
+                <ResponsiveContainer width="100%" height="100%">
+                  <BarChart data={data?.skillCategories ?? []}>
+                    <CartesianGrid strokeDasharray="3 3" stroke="#E2E8F0" />
+                    <XAxis dataKey="category" tick={{ fontSize: 12 }} />
+                    <YAxis allowDecimals={false} tick={{ fontSize: 12 }} />
+                    <Tooltip />
+                    <Bar dataKey="count" name="Skills" fill="#2767B5" radius={[6, 6, 0, 0]} />
+                  </BarChart>
+                </ResponsiveContainer>
+              </div>
+              {data?.resumeSuggestions && data.resumeSuggestions.length > 0 && (
+                <div className="mt-4 pt-4 border-t border-slate-100">
+                  <div className="text-xs font-bold text-[#12203A] mb-1.5">Quick Profile Tip</div>
+                  <p className="text-xs text-slate-600">{data.resumeSuggestions[0]}</p>
+                </div>
+              )}
+            </div>
+          )}
+
+          {insightTab === 'timeline' && (
+            <div className="flex-1 flex flex-col">
+              <p className="text-xs text-slate-500 mb-3">Skills added and verified over time.</p>
+              <div className="h-56 w-full">
+                <ResponsiveContainer width="100%" height="100%">
+                  <AreaChart data={data?.skillTimeline ?? []}>
+                    <CartesianGrid strokeDasharray="3 3" stroke="#E2E8F0" />
+                    <XAxis dataKey="label" tick={{ fontSize: 11 }} />
+                    <YAxis allowDecimals={false} tick={{ fontSize: 12 }} />
+                    <Tooltip />
+                    <Area type="monotone" dataKey="totalSkills" name="Total" stroke="#2767B5" fill="#2767B5" fillOpacity={0.15} />
+                    <Area type="monotone" dataKey="verifiedSkills" name="Verified/Proof" stroke="#1AA097" fill="#1AA097" fillOpacity={0.25} />
+                  </AreaChart>
+                </ResponsiveContainer>
+              </div>
+            </div>
+          )}
+
+          {insightTab === 'reminders' && (
+            <div className="space-y-3">
+              {data?.expiringCerts.map((cert) => (
+                <div key={cert.id} className="p-3 rounded-xl bg-amber-50 border border-amber-200 text-xs flex items-center gap-2 text-amber-900">
+                  <AlertTriangle className="h-4 w-4 shrink-0" />
+                  <span>
+                    Certificate <strong>{cert.title}</strong>:{' '}
+                    {cert.daysLeft < 0 ? 'Expired' : `expires in ${cert.daysLeft} days`}
+                  </span>
                 </div>
               ))}
+              {data?.upcomingDeadlines.map((d) => (
+                <div key={d.id} className="p-3 rounded-xl bg-slate-50 border border-slate-200 text-xs">
+                  <div className="font-semibold text-[#12203A]">{d.title}</div>
+                  <div className="text-slate-500">{d.companyName} · Deadline: {d.deadline}</div>
+                </div>
+              ))}
+              {data?.recentActivity.slice(0, 3).map((act) => (
+                <div key={act.id} className="p-3 rounded-xl bg-slate-50 text-xs flex items-start gap-2">
+                  <Activity className="h-3.5 w-3.5 text-[#1AA097] mt-0.5 shrink-0" />
+                  <div>
+                    <div className="text-[#12203A] font-medium">{act.summary}</div>
+                    <div className="text-[11px] text-slate-400">{new Date(act.created_at).toLocaleDateString()}</div>
+                  </div>
+                </div>
+              ))}
+              {alertCount === 0 && (data?.recentActivity.length ?? 0) === 0 && (
+                <p className="text-xs text-slate-500">All caught up! No urgent alerts right now.</p>
+              )}
             </div>
           )}
         </div>

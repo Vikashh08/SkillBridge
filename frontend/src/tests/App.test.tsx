@@ -18,9 +18,11 @@ describe('SkillBridge Frontend', () => {
     );
 
     render(<App />);
-    expect(await screen.findByText('Bridge Your Skills to Your Future.')).toBeInTheDocument();
+    expect(
+      await screen.findByText('Bridge the Gap Between Education and Industry.'),
+    ).toBeInTheDocument();
     expect(screen.getByText('Students')).toBeInTheDocument();
-    expect(screen.getByText('Industry & Recruiters')).toBeInTheDocument();
+    expect(screen.getByText('Industry')).toBeInTheDocument();
     expect(screen.getByText('Academicians')).toBeInTheDocument();
     expect(screen.getByText('Institutions')).toBeInTheDocument();
   });

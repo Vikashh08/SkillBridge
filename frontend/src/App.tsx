@@ -5,10 +5,12 @@ import { LandingPage } from './pages/LandingPage';
 import {
   ForgotPasswordPage,
   LoginPage,
+  MfaVerificationPage,
   OnboardingPage,
   PendingVerificationPage,
   RegisterPage,
   ResetPasswordPage,
+  SelectRolePage,
   VerifyEmailPage,
 } from './pages/AuthPages';
 import { SecuritySettingsPage } from './pages/SecuritySettingsPage';
@@ -21,9 +23,9 @@ import { StudentSkillsPage } from './pages/student/StudentSkillsPage';
 import { ResumeManagementPage } from './pages/student/ResumeManagementPage';
 import { ProjectPortfolioPage } from './pages/student/ProjectPortfolioPage';
 import { CertificationsPage } from './pages/student/CertificationsPage';
-import { AchievementsPage } from './pages/student/AchievementsPage';
 import { CareerPreferencesPage } from './pages/student/CareerPreferencesPage';
 import { SkillVerificationPage } from './pages/student/SkillVerificationPage';
+import { StudentSettingsPage } from './pages/student/StudentSettingsPage';
 import { StudentPortfolioPage } from './pages/student/StudentPortfolioPage';
 import { StudentSkillGapPage } from './pages/student/StudentSkillGapPage';
 import { StudentJobsPage } from './pages/student/StudentJobsPage';
@@ -73,12 +75,16 @@ export function App() {
         <Routes>
           <Route path="/" element={<LandingPage />} />
           <Route path="/login" element={<LoginPage />} />
-          <Route path="/register" element={<RegisterPage />} />
+          <Route path="/select-role" element={<SelectRolePage />} />
+          <Route path="/register" element={<SelectRolePage />} />
+          <Route path="/register/:role" element={<RegisterPage />} />
           <Route path="/verify-email" element={<VerifyEmailPage />} />
           <Route path="/forgot-password" element={<ForgotPasswordPage />} />
           <Route path="/reset-password" element={<ResetPasswordPage />} />
           <Route path="/onboarding" element={<OnboardingPage />} />
           <Route path="/pending-verification" element={<PendingVerificationPage />} />
+          <Route path="/account-pending" element={<PendingVerificationPage />} />
+          <Route path="/mfa-verification" element={<MfaVerificationPage />} />
           <Route path="/dashboard" element={<DashboardRedirect />} />
 
           <Route
@@ -159,7 +165,7 @@ export function App() {
             path="/student/certifications"
             element={
               <ProtectedRoute allowedRoles={['student']}>
-                <CertificationsPage />
+                <CertificationsPage defaultTab="certifications" />
               </ProtectedRoute>
             }
           />
@@ -167,7 +173,7 @@ export function App() {
             path="/student/achievements"
             element={
               <ProtectedRoute allowedRoles={['student']}>
-                <AchievementsPage />
+                <CertificationsPage defaultTab="achievements" />
               </ProtectedRoute>
             }
           />
@@ -184,6 +190,14 @@ export function App() {
             element={
               <ProtectedRoute allowedRoles={['student']}>
                 <SkillVerificationPage />
+              </ProtectedRoute>
+            }
+          />
+          <Route
+            path="/student/settings"
+            element={
+              <ProtectedRoute allowedRoles={['student']}>
+                <StudentSettingsPage />
               </ProtectedRoute>
             }
           />

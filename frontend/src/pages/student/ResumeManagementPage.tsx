@@ -5,27 +5,26 @@ import {
   Download,
   Eye,
   FileText,
+  Plus,
   Sparkles,
   Star,
   Trash2,
-  Upload,
   X,
 } from 'lucide-react';
 import { API_BASE, apiRequest } from '../../api/client';
 import { DashboardLayout } from '../../components/DashboardLayout';
+import { SlideDrawer } from '../../components/student/SlideDrawer';
+import { StudentHubTabs } from '../../components/student/StudentHubTabs';
 import type { JobPosting } from '../../types';
 
 interface ResumeRow {
   id: string;
   original_filename: string;
-  mime_type: string;
   file_size_bytes: number;
-  sha256_digest?: string;
   version_label?: string | null;
   target_role?: string | null;
   is_primary?: boolean;
   extracted_text?: string | null;
-  parsed_sections?: ParsedSections | null;
   created_at: string;
 }
 
@@ -41,11 +40,7 @@ interface ParsedSections {
 interface ExtractionRow {
   id: string;
   source_text: string;
-  evidence_span?: string;
-  skill_id: string;
   skill_name: string;
-  external_id: string;
-  confidence: number;
   review_status: 'pending_review' | 'confirmed' | 'corrected' | 'rejected';
 }
 
@@ -69,13 +64,14 @@ export function ResumeManagementPage() {
   const [analysis, setAnalysis] = useState<ResumeAnalysisResponse | null>(null);
   const [jobs, setJobs] = useState<JobPosting[]>([]);
   const [compareJobId, setCompareJobId] = useState('');
+  const [activeTab, setActiveTab] = useState<'skills' | 'highlights' | 'compare'>('skills');
 
-  // Upload state
+  const [drawerOpen, setDrawerOpen] = useState(false);
   const [file, setFile] = useState<File | null>(null);
   const [versionLabel, setVersionLabel] = useState('v1.0');
   const [targetRole, setTargetRole] = useState('');
   const [isPrimary, setIsPrimary] = useState(true);
-  const [uploadMsg, setUploadMsg] = useState<string | null>(null);
+  const [msg, setMsg] = useState<string | null>(null);
   const [previewText, setPreviewText] = useState<string | null>(null);
 
   const loadAnalysis = useCallback(async (resumeId: string, jobId?: string) => {
@@ -106,7 +102,7 @@ export function ResumeManagementPage() {
   const handleUpload = async (e: React.FormEvent) => {
     e.preventDefault();
     if (!file) return;
-    setUploadMsg(null);
+    setMsg(null);
     const fd = new FormData();
     fd.append('file', file);
     fd.append('versionLabel', versionLabel);
@@ -118,18 +114,13 @@ export function ResumeManagementPage() {
       { method: 'POST', body: fd },
     );
     setFile(null);
+    setDrawerOpen(false);
     setSelectedResumeId(res.document.id);
-    setUploadMsg(
-      `Uploaded "${res.document.original_filename}". Extracted ${res.proposedSkills.length} O*NET skill proposal(s) for review.`,
+    setMsg(
+      `Uploaded "${res.document.original_filename}". Found ${res.proposedSkills.length} skill suggestion(s) to review.`,
     );
     await loadAll();
     await loadAnalysis(res.document.id, compareJobId);
-  };
-
-  const handleReanalyze = async (resumeId: string) => {
-    await apiRequest(`/api/ai/resume-analysis/${resumeId}`, { method: 'POST' });
-    await loadAnalysis(resumeId, compareJobId);
-    setUploadMsg('AI resume extraction refreshed.');
   };
 
   const handleSetPrimary = async (resumeId: string) => {
@@ -159,12 +150,23 @@ export function ResumeManagementPage() {
 
   return (
     <DashboardLayout
-      title="Resume Management & AI Analysis"
-      subtitle="Upload PDF/DOCX/TXT versions, inspect parsed education/projects/experience, compare against target roles, and review AI skill suggestions"
+      title="Resume & Portfolio"
+      subtitle="Upload resume versions, inspect what AI extracts from them, and compare against jobs."
+      actions={
+        <button
+          type="button"
+          onClick={() => setDrawerOpen(true)}
+          className="inline-flex items-center gap-2 rounded-xl bg-[#2767B5] hover:bg-blue-600 px-4 py-2 text-xs font-semibold text-white"
+        >
+          <Plus className="h-4 w-4" /> Upload Resume
+        </button>
+      }
     >
-      {uploadMsg && (
-        <div className="mb-5 rounded-xl bg-[#1AA097]/15 border border-[#1AA097]/30 px-4 py-3 text-sm font-medium text-[#12203A]">
-          {uploadMsg}
+      <StudentHubTabs hub="portfolio" />
+
+      {msg && (
+        <div className="mb-5 rounded-xl bg-teal-50 border border-teal-200 px-4 py-3 text-sm font-medium text-[#0F766E]">
+          {msg}
         </div>
       )}
 
@@ -172,7 +174,7 @@ export function ResumeManagementPage() {
         <div className="fixed inset-0 z-50 bg-slate-900/60 flex items-center justify-center p-4">
           <div className="bg-white rounded-2xl max-w-2xl w-full max-h-[80vh] flex flex-col shadow-2xl overflow-hidden">
             <div className="bg-[#12203A] text-white px-5 py-3 flex items-center justify-between">
-              <span className="font-semibold text-sm">Extracted Resume Text Preview</span>
+              <span className="font-semibold text-sm">Resume Text Preview</span>
               <button onClick={() => setPreviewText(null)}>
                 <X className="h-5 w-5" />
               </button>
@@ -184,296 +186,316 @@ export function ResumeManagementPage() {
         </div>
       )}
 
-      <div className="grid lg:grid-cols-12 gap-6">
-        {/* Left: Upload & Versions */}
-        <div className="lg:col-span-5 space-y-6">
-          <form
-            onSubmit={handleUpload}
-            className="bg-white rounded-2xl border border-slate-200/80 p-5 shadow-sm space-y-4"
+      {resumes.length === 0 ? (
+        <div className="bg-white rounded-2xl border border-slate-200 p-10 text-center space-y-3 shadow-sm">
+          <FileText className="h-10 w-10 text-[#2767B5] mx-auto" />
+          <h3 className="text-base font-bold text-[#12203A]">No resume uploaded yet</h3>
+          <p className="text-sm text-slate-500 max-w-md mx-auto">
+            Upload your resume in PDF, DOCX, or TXT format to automatically detect your skills and fill gaps faster.
+          </p>
+          <button
+            onClick={() => setDrawerOpen(true)}
+            className="inline-flex items-center gap-2 rounded-xl bg-[#2767B5] hover:bg-blue-600 px-4 py-2.5 text-sm font-semibold text-white"
           >
-            <h2 className="font-bold text-[#12203A] flex items-center gap-2">
-              <Upload className="h-4 w-4 text-[#2767B5]" /> Upload New Resume Version
-            </h2>
-            <div className="grid grid-cols-2 gap-3">
-              <input
-                value={versionLabel}
-                onChange={(e) => setVersionLabel(e.target.value)}
-                placeholder="Version (e.g. v2.0)"
-                className="rounded-xl border border-slate-300 px-3 py-2 text-xs"
-              />
-              <input
-                value={targetRole}
-                onChange={(e) => setTargetRole(e.target.value)}
-                placeholder="Target Role (Full Stack)"
-                className="rounded-xl border border-slate-300 px-3 py-2 text-xs"
-              />
-            </div>
-            <label className="block border-2 border-dashed border-slate-300 hover:border-[#2767B5] rounded-xl p-4 text-center cursor-pointer bg-[#F1F5F9]/60">
-              <FileText className="h-6 w-6 text-[#2767B5] mx-auto mb-1" />
-              <div className="text-xs font-semibold text-[#12203A]">
-                {file ? file.name : 'Choose PDF, DOCX, TXT, or Markdown'}
-              </div>
-              <input
-                type="file"
-                accept=".pdf,.docx,.txt,.md"
-                onChange={(e) => setFile(e.target.files?.[0] ?? null)}
-                className="hidden"
-              />
-            </label>
-            <label className="flex items-center gap-2 text-xs text-slate-700 cursor-pointer">
-              <input
-                type="checkbox"
-                checked={isPrimary}
-                onChange={(e) => setIsPrimary(e.target.checked)}
-              />
-              Set as Primary Active Resume
-            </label>
-            <button
-              type="submit"
-              disabled={!file}
-              className="w-full rounded-xl bg-[#2767B5] hover:bg-blue-600 disabled:opacity-50 px-4 py-2.5 text-sm font-semibold text-white"
-            >
-              Upload &amp; Run AI Skill Extraction
-            </button>
-          </form>
-
-          <div className="bg-white rounded-2xl border border-slate-200/80 p-5 shadow-sm space-y-3">
-            <h3 className="font-bold text-[#12203A]">Resume Versions ({resumes.length})</h3>
-            {resumes.length === 0 ? (
-              <p className="text-xs text-slate-500">Upload a resume above to unlock AI extraction.</p>
-            ) : (
-              resumes.map((r) => (
-                <div
-                  key={r.id}
-                  onClick={() => {
-                    setSelectedResumeId(r.id);
-                    void loadAnalysis(r.id, compareJobId);
-                  }}
-                  className={`p-3.5 rounded-xl border cursor-pointer transition-all ${
-                    selectedResumeId === r.id
-                      ? 'bg-[#2767B5]/5 border-[#2767B5]'
-                      : 'bg-[#F1F5F9] border-slate-200 hover:border-slate-300'
-                  }`}
-                >
-                  <div className="flex items-start justify-between gap-2">
-                    <div className="min-w-0">
-                      <div className="flex items-center gap-1.5">
-                        <span className="font-semibold text-sm text-[#12203A] truncate">
-                          {r.original_filename}
+            <Plus className="h-4 w-4" /> Upload Your First Resume
+          </button>
+        </div>
+      ) : (
+        <div className="grid lg:grid-cols-12 gap-6">
+          {/* Left: Compact Versions List */}
+          <div className="lg:col-span-4 space-y-3">
+            <h2 className="text-sm font-bold text-[#12203A]">Your Resume Versions ({resumes.length})</h2>
+            {resumes.map((r) => (
+              <div
+                key={r.id}
+                onClick={() => {
+                  setSelectedResumeId(r.id);
+                  void loadAnalysis(r.id, compareJobId);
+                }}
+                className={`p-4 rounded-2xl border cursor-pointer transition-all bg-white shadow-sm ${
+                  selectedResumeId === r.id ? 'border-[#2767B5] ring-2 ring-[#2767B5]/10' : 'border-slate-200 hover:border-slate-300'
+                }`}
+              >
+                <div className="flex items-start justify-between gap-2">
+                  <div className="min-w-0">
+                    <div className="flex items-center gap-1.5">
+                      <span className="font-bold text-sm text-[#12203A] truncate">
+                        {r.original_filename}
+                      </span>
+                      {r.is_primary && (
+                        <span className="inline-flex items-center gap-0.5 rounded-full bg-teal-50 text-[#0F766E] border border-teal-200 px-2 py-0.5 text-[10px] font-bold">
+                          <Star className="h-2.5 w-2.5 fill-current" /> Primary
                         </span>
-                        {r.is_primary && (
-                          <span className="inline-flex items-center gap-0.5 rounded-full bg-[#1AA097]/15 text-[#0F766E] px-2 py-0.5 text-[10px] font-bold">
-                            <Star className="h-2.5 w-2.5 fill-current" /> Primary
-                          </span>
-                        )}
-                      </div>
-                      <div className="text-[11px] text-slate-500 mt-0.5">
-                        {r.version_label ?? 'Standard'} {r.target_role ? `· ${r.target_role}` : ''} ·{' '}
-                        {Math.round(r.file_size_bytes / 1024)} KB
-                      </div>
+                      )}
                     </div>
-                    <div className="flex items-center gap-1 shrink-0" onClick={(e) => e.stopPropagation()}>
-                      <button
-                        onClick={() => setPreviewText(r.extracted_text ?? '')}
-                        className="p-1.5 text-slate-500 hover:text-[#12203A]"
-                        title="View Resume Text"
-                      >
-                        <Eye className="h-3.5 w-3.5" />
-                      </button>
-                      <a
-                        href={`${API_BASE}/api/portfolios/documents/${r.id}/download`}
-                        className="p-1.5 text-[#2767B5] hover:text-blue-800"
-                        title="Download"
-                      >
-                        <Download className="h-3.5 w-3.5" />
-                      </a>
-                      <button
-                        onClick={() => void handleDelete(r.id)}
-                        className="p-1.5 text-slate-400 hover:text-red-600"
-                        title="Delete"
-                      >
-                        <Trash2 className="h-3.5 w-3.5" />
-                      </button>
+                    <div className="text-xs text-slate-500 mt-0.5">
+                      {r.version_label ?? 'Standard'} {r.target_role ? `· ${r.target_role}` : ''} ·{' '}
+                      {Math.round(r.file_size_bytes / 1024)} KB
                     </div>
                   </div>
-                  <div className="mt-2 flex flex-wrap gap-2 text-[11px]" onClick={(e) => e.stopPropagation()}>
+                  <div className="flex items-center gap-1 shrink-0" onClick={(e) => e.stopPropagation()}>
                     <button
-                      onClick={() => void handleReanalyze(r.id)}
-                      className="text-[#2767B5] font-semibold hover:underline"
+                      onClick={() => setPreviewText(r.extracted_text ?? '')}
+                      className="p-1.5 rounded-lg hover:bg-slate-100 text-slate-500"
+                      title="Preview text"
                     >
-                      Re-Analyze AI
+                      <Eye className="h-4 w-4" />
                     </button>
-                    {!r.is_primary && (
-                      <button
-                        onClick={() => void handleSetPrimary(r.id)}
-                        className="text-[#1AA097] font-semibold hover:underline"
-                      >
-                        Set as Primary
-                      </button>
-                    )}
+                    <a
+                      href={`${API_BASE}/api/portfolios/documents/${r.id}/download`}
+                      className="p-1.5 rounded-lg hover:bg-slate-100 text-[#2767B5]"
+                      title="Download"
+                    >
+                      <Download className="h-4 w-4" />
+                    </a>
+                    <button
+                      onClick={() => void handleDelete(r.id)}
+                      className="p-1.5 rounded-lg hover:bg-slate-100 text-slate-400 hover:text-red-600"
+                      title="Delete"
+                    >
+                      <Trash2 className="h-4 w-4" />
+                    </button>
                   </div>
                 </div>
-              ))
+                {!r.is_primary && (
+                  <button
+                    onClick={(e) => {
+                      e.stopPropagation();
+                      void handleSetPrimary(r.id);
+                    }}
+                    className="mt-2 text-xs font-semibold text-[#1AA097] hover:underline"
+                  >
+                    Make Primary Resume
+                  </button>
+                )}
+              </div>
+            ))}
+          </div>
+
+          {/* Right: Tabbed AI Insights Panel */}
+          <div className="lg:col-span-8 bg-white rounded-2xl border border-slate-200 p-6 shadow-sm">
+            {analysis ? (
+              <>
+                <div className="flex flex-wrap gap-2 mb-5 pb-4 border-b border-slate-100">
+                  <button
+                    onClick={() => setActiveTab('skills')}
+                    className={`px-4 py-2 rounded-xl text-xs font-semibold ${
+                      activeTab === 'skills' ? 'bg-[#12203A] text-white' : 'bg-slate-100 text-slate-600'
+                    }`}
+                  >
+                    Detected Skills ({analysis.extractions.length})
+                  </button>
+                  <button
+                    onClick={() => setActiveTab('highlights')}
+                    className={`px-4 py-2 rounded-xl text-xs font-semibold ${
+                      activeTab === 'highlights' ? 'bg-[#12203A] text-white' : 'bg-slate-100 text-slate-600'
+                    }`}
+                  >
+                    Resume Highlights
+                  </button>
+                  <button
+                    onClick={() => setActiveTab('compare')}
+                    className={`px-4 py-2 rounded-xl text-xs font-semibold ${
+                      activeTab === 'compare' ? 'bg-[#12203A] text-white' : 'bg-slate-100 text-slate-600'
+                    }`}
+                  >
+                    Compare With Job
+                  </button>
+                </div>
+
+                {activeTab === 'skills' && (
+                  <div className="space-y-3">
+                    <p className="text-xs text-slate-500">
+                      Review the skills our AI spotted in your resume and approve the ones you want on your profile.
+                    </p>
+                    {analysis.extractions.length === 0 ? (
+                      <p className="text-sm text-slate-500 py-4">No skill matches detected in this file.</p>
+                    ) : (
+                      analysis.extractions.map((ex) => (
+                        <div
+                          key={ex.id}
+                          className="p-3.5 rounded-xl bg-slate-50 border border-slate-200 flex items-center justify-between gap-3 text-sm"
+                        >
+                          <div>
+                            <span className="font-semibold text-[#12203A]">{ex.skill_name}</span>
+                            <span className="ml-2 text-xs text-slate-500 capitalize">
+                              ({ex.review_status.replace('_', ' ')})
+                            </span>
+                          </div>
+                          {ex.review_status === 'pending_review' && (
+                            <div className="flex gap-2">
+                              <button
+                                onClick={() => void handleReviewSkill(ex.id, 'confirm')}
+                                className="inline-flex items-center gap-1 rounded-lg bg-[#1AA097] text-white px-3 py-1 text-xs font-semibold"
+                              >
+                                <Check className="h-3.5 w-3.5" /> Approve
+                              </button>
+                              <button
+                                onClick={() => void handleReviewSkill(ex.id, 'reject')}
+                                className="inline-flex items-center gap-1 rounded-lg border border-slate-300 bg-white px-3 py-1 text-xs font-semibold text-slate-700"
+                              >
+                                <X className="h-3.5 w-3.5" /> Skip
+                              </button>
+                            </div>
+                          )}
+                        </div>
+                      ))
+                    )}
+                  </div>
+                )}
+
+                {activeTab === 'highlights' && (
+                  <div className="space-y-4">
+                    <div className="grid sm:grid-cols-2 gap-4 text-xs">
+                      <div className="p-4 rounded-xl bg-slate-50 border border-slate-200">
+                        <div className="font-bold text-[#12203A] mb-1.5">Technical Skills Mentioned</div>
+                        <div className="flex flex-wrap gap-1.5">
+                          {(analysis.parsedSections?.technicalSkills ?? []).map((s) => (
+                            <span key={s} className="rounded bg-white px-2 py-0.5 border border-slate-200 font-medium">
+                              {s}
+                            </span>
+                          ))}
+                        </div>
+                      </div>
+                      <div className="p-4 rounded-xl bg-slate-50 border border-slate-200">
+                        <div className="font-bold text-[#12203A] mb-1.5">Education Lines Found</div>
+                        <ul className="space-y-1 text-slate-600 list-disc list-inside">
+                          {(analysis.parsedSections?.education ?? []).map((e, i) => <li key={i}>{e}</li>)}
+                          {(analysis.parsedSections?.education ?? []).length === 0 && <li>None spotted</li>}
+                        </ul>
+                      </div>
+                      <div className="p-4 rounded-xl bg-slate-50 border border-slate-200 sm:col-span-2">
+                        <div className="font-bold text-[#12203A] mb-1.5">Projects &amp; Experience Lines Found</div>
+                        <ul className="space-y-1 text-slate-600 list-disc list-inside">
+                          {[...(analysis.parsedSections?.projects ?? []), ...(analysis.parsedSections?.workExperience ?? [])]
+                            .slice(0, 5)
+                            .map((item, i) => <li key={i}>{item}</li>)}
+                        </ul>
+                      </div>
+                    </div>
+
+                    {analysis.missingProfileInfo.length > 0 && (
+                      <div className="p-4 rounded-xl bg-amber-50 border border-amber-200 text-xs space-y-1.5">
+                        <div className="font-bold text-amber-900 flex items-center gap-1.5">
+                          <AlertCircle className="h-4 w-4" /> Profile Suggestions
+                        </div>
+                        <ul className="list-disc list-inside text-amber-800 space-y-1">
+                          {analysis.missingProfileInfo.map((hint, idx) => <li key={idx}>{hint}</li>)}
+                        </ul>
+                      </div>
+                    )}
+                  </div>
+                )}
+
+                {activeTab === 'compare' && (
+                  <div className="space-y-4">
+                    <div>
+                      <label className="block text-xs font-semibold text-slate-700 mb-1.5">
+                        Pick a Job to Compare Against This Resume
+                      </label>
+                      <select
+                        value={compareJobId}
+                        onChange={(e) => {
+                          setCompareJobId(e.target.value);
+                          if (selectedResumeId) void loadAnalysis(selectedResumeId, e.target.value);
+                        }}
+                        className="w-full rounded-xl border border-slate-300 px-3.5 py-2.5 text-sm bg-white"
+                      >
+                        <option value="">Choose a job opportunity...</option>
+                        {jobs.map((j) => (
+                          <option key={j.id} value={j.id}>
+                            {j.title} ({j.organization_name})
+                          </option>
+                        ))}
+                      </select>
+                    </div>
+                    {analysis.jobComparison && (
+                      <div className="p-5 rounded-xl bg-slate-50 border border-slate-200 space-y-3 text-sm">
+                        <div className="font-bold text-[#2767B5] text-base">
+                          Match Score: {analysis.jobComparison.readinessPct}%
+                        </div>
+                        <div>
+                          <span className="font-semibold text-emerald-700">Covered on Resume: </span>
+                          {analysis.jobComparison.matchedSkills.join(', ') || 'None yet'}
+                        </div>
+                        <div>
+                          <span className="font-semibold text-rose-700">Missing from Resume: </span>
+                          {analysis.jobComparison.missingSkills.join(', ') || 'None!'}
+                        </div>
+                      </div>
+                    )}
+                  </div>
+                )}
+              </>
+            ) : (
+              <div className="py-12 text-center text-sm text-slate-500">
+                Select a resume on the left to inspect its AI insights.
+              </div>
             )}
           </div>
         </div>
+      )}
 
-        {/* Right: Structured AI Analysis + Target Job Comparison */}
-        <div className="lg:col-span-7 space-y-6">
-          {analysis ? (
-            <>
-              {/* Parsed Sections */}
-              <div className="bg-white rounded-2xl border border-slate-200/80 p-5 shadow-sm space-y-4">
-                <h2 className="font-bold text-[#12203A] flex items-center gap-2">
-                  <Sparkles className="h-4 w-4 text-[#1AA097]" /> AI Structured Resume Extraction
-                </h2>
-                <div className="grid sm:grid-cols-2 gap-3 text-xs">
-                  <div className="p-3 rounded-xl bg-[#F1F5F9]">
-                    <div className="font-bold text-[#12203A] mb-1">Technical Skills Detected</div>
-                    <div className="flex flex-wrap gap-1">
-                      {(analysis.parsedSections?.technicalSkills ?? []).map((s) => (
-                        <span key={s} className="rounded bg-white px-2 py-0.5 border border-slate-200 font-medium">
-                          {s}
-                        </span>
-                      ))}
-                      {(analysis.parsedSections?.technicalSkills ?? []).length === 0 && (
-                        <span className="text-slate-400">None parsed yet</span>
-                      )}
-                    </div>
-                  </div>
-                  <div className="p-3 rounded-xl bg-[#F1F5F9]">
-                    <div className="font-bold text-[#12203A] mb-1">Soft Skills Detected</div>
-                    <div className="flex flex-wrap gap-1">
-                      {(analysis.parsedSections?.softSkills ?? []).map((s) => (
-                        <span key={s} className="rounded bg-white px-2 py-0.5 border border-slate-200 font-medium">
-                          {s}
-                        </span>
-                      ))}
-                      {(analysis.parsedSections?.softSkills ?? []).length === 0 && (
-                        <span className="text-slate-400">None detected</span>
-                      )}
-                    </div>
-                  </div>
-                  <div className="p-3 rounded-xl bg-[#F1F5F9]">
-                    <div className="font-bold text-[#12203A] mb-1">Identified Education</div>
-                    <ul className="space-y-1 text-slate-600 list-disc list-inside">
-                      {(analysis.parsedSections?.education ?? []).map((e, i) => <li key={i}>{e}</li>)}
-                    </ul>
-                  </div>
-                  <div className="p-3 rounded-xl bg-[#F1F5F9]">
-                    <div className="font-bold text-[#12203A] mb-1">Identified Projects &amp; Experience</div>
-                    <ul className="space-y-1 text-slate-600 list-disc list-inside">
-                      {[...(analysis.parsedSections?.projects ?? []), ...(analysis.parsedSections?.workExperience ?? [])]
-                        .slice(0, 4)
-                        .map((item, i) => <li key={i}>{item}</li>)}
-                    </ul>
-                  </div>
-                </div>
-              </div>
-
-              {/* O*NET Skill Review */}
-              <div className="bg-white rounded-2xl border border-slate-200/80 p-5 shadow-sm space-y-3">
-                <h3 className="font-bold text-[#12203A]">
-                  O*NET Mapped Skills Review ({analysis.extractions.length})
-                </h3>
-                <p className="text-xs text-slate-500">
-                  Extracted resume skills are proposals and never become verified competence automatically.
-                </p>
-                <div className="space-y-2">
-                  {analysis.extractions.map((ex) => (
-                    <div
-                      key={ex.id}
-                      className="p-3 rounded-xl bg-[#F1F5F9] border border-slate-200 flex items-center justify-between gap-3 text-xs"
-                    >
-                      <div>
-                        <span className="font-semibold text-[#12203A]">{ex.skill_name}</span>{' '}
-                        <span className="text-slate-500">({ex.external_id})</span> ·{' '}
-                        <span className="capitalize font-medium text-[#2767B5]">
-                          {ex.review_status.replace('_', ' ')}
-                        </span>
-                      </div>
-                      {ex.review_status === 'pending_review' && (
-                        <div className="flex gap-1.5">
-                          <button
-                            onClick={() => void handleReviewSkill(ex.id, 'confirm')}
-                            className="inline-flex items-center gap-1 rounded-lg bg-[#1AA097] text-white px-2.5 py-1 font-semibold"
-                          >
-                            <Check className="h-3 w-3" /> Approve
-                          </button>
-                          <button
-                            onClick={() => void handleReviewSkill(ex.id, 'reject')}
-                            className="inline-flex items-center gap-1 rounded-lg border border-slate-300 bg-white px-2.5 py-1 font-semibold text-slate-700"
-                          >
-                            <X className="h-3 w-3" /> Reject
-                          </button>
-                        </div>
-                      )}
-                    </div>
-                  ))}
-                </div>
-              </div>
-
-              {/* Target Job Comparison & Missing Profile Info */}
-              <div className="grid sm:grid-cols-2 gap-6">
-                <div className="bg-white rounded-2xl border border-slate-200/80 p-5 shadow-sm space-y-3">
-                  <h3 className="font-bold text-[#12203A] text-sm">Compare Resume vs Target Job</h3>
-                  <select
-                    value={compareJobId}
-                    onChange={(e) => {
-                      setCompareJobId(e.target.value);
-                      if (selectedResumeId) void loadAnalysis(selectedResumeId, e.target.value);
-                    }}
-                    className="w-full rounded-xl border border-slate-300 px-3 py-2 text-xs bg-white"
-                  >
-                    <option value="">Select published opportunity...</option>
-                    {jobs.map((j) => (
-                      <option key={j.id} value={j.id}>
-                        {j.title} ({j.organization_name})
-                      </option>
-                    ))}
-                  </select>
-                  {analysis.jobComparison && (
-                    <div className="space-y-2 text-xs pt-1">
-                      <div className="font-bold text-[#2767B5]">
-                        Resume Alignment: {analysis.jobComparison.readinessPct}%
-                      </div>
-                      <div>
-                        <span className="font-semibold text-emerald-700">Matched:</span>{' '}
-                        {analysis.jobComparison.matchedSkills.join(', ') || 'None yet'}
-                      </div>
-                      <div>
-                        <span className="font-semibold text-rose-700">Missing:</span>{' '}
-                        {analysis.jobComparison.missingSkills.join(', ') || 'None'}
-                      </div>
-                    </div>
-                  )}
-                </div>
-
-                <div className="bg-white rounded-2xl border border-slate-200/80 p-5 shadow-sm space-y-2.5">
-                  <h3 className="font-bold text-[#12203A] text-sm flex items-center gap-1.5">
-                    <AlertCircle className="h-4 w-4 text-amber-500" /> Profile Completeness Hints
-                  </h3>
-                  {analysis.missingProfileInfo.length === 0 ? (
-                    <p className="text-xs text-[#1AA097] font-medium">
-                      Your structured profile covers all key resume sections!
-                    </p>
-                  ) : (
-                    <ul className="space-y-1.5 text-xs text-slate-600 list-disc list-inside">
-                      {analysis.missingProfileInfo.map((hint, idx) => (
-                        <li key={idx}>{hint}</li>
-                      ))}
-                    </ul>
-                  )}
-                </div>
-              </div>
-            </>
-          ) : (
-            <div className="bg-white rounded-2xl border border-slate-200/80 p-10 text-center text-slate-500 text-sm">
-              Select or upload a resume on the left to inspect AI extractions, missing profile info, and target role fit.
+      <SlideDrawer
+        open={drawerOpen}
+        onClose={() => setDrawerOpen(false)}
+        title="Upload Resume"
+        subtitle="Supported formats: PDF, DOCX, TXT, and Markdown."
+      >
+        <form onSubmit={handleUpload} className="space-y-4">
+          <div className="grid grid-cols-2 gap-3">
+            <div>
+              <label className="block text-xs font-semibold text-slate-700 mb-1">Version Label</label>
+              <input
+                value={versionLabel}
+                onChange={(e) => setVersionLabel(e.target.value)}
+                placeholder="e.g. v2.0"
+                className="w-full rounded-xl border border-slate-300 px-3 py-2 text-sm"
+              />
             </div>
-          )}
-        </div>
-      </div>
+            <div>
+              <label className="block text-xs font-semibold text-slate-700 mb-1">Target Role</label>
+              <input
+                value={targetRole}
+                onChange={(e) => setTargetRole(e.target.value)}
+                placeholder="e.g. Full-Stack Dev"
+                className="w-full rounded-xl border border-slate-300 px-3 py-2 text-sm"
+              />
+            </div>
+          </div>
+
+          <label className="block border-2 border-dashed border-slate-300 hover:border-[#2767B5] rounded-2xl p-6 text-center cursor-pointer bg-slate-50">
+            <Sparkles className="h-7 w-7 text-[#2767B5] mx-auto mb-2" />
+            <div className="text-sm font-semibold text-[#12203A]">
+              {file ? file.name : 'Click to choose your resume file'}
+            </div>
+            <div className="text-xs text-slate-500 mt-1">PDF, DOCX, TXT, or MD (max 10 MB)</div>
+            <input
+              type="file"
+              accept=".pdf,.docx,.txt,.md"
+              onChange={(e) => setFile(e.target.files?.[0] ?? null)}
+              className="hidden"
+            />
+          </label>
+
+          <label className="flex items-center gap-2 text-xs font-medium text-slate-700 cursor-pointer">
+            <input
+              type="checkbox"
+              checked={isPrimary}
+              onChange={(e) => setIsPrimary(e.target.checked)}
+            />
+            Use this as my primary active resume
+          </label>
+
+          <button
+            type="submit"
+            disabled={!file}
+            className="w-full rounded-xl bg-[#2767B5] hover:bg-blue-600 disabled:opacity-50 py-2.5 text-sm font-semibold text-white"
+          >
+            Upload &amp; Analyze
+          </button>
+        </form>
+      </SlideDrawer>
     </DashboardLayout>
   );
 }

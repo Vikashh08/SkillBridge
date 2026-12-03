@@ -12,6 +12,8 @@ import {
 } from 'lucide-react';
 import { apiRequest } from '../../api/client';
 import { DashboardLayout } from '../../components/DashboardLayout';
+import { SlideDrawer } from '../../components/student/SlideDrawer';
+import { StudentHubTabs } from '../../components/student/StudentHubTabs';
 import type { OnetSkill } from '../../types';
 
 interface CertRow {
@@ -22,7 +24,6 @@ interface CertRow {
   expiry_date?: string | null;
   credential_id?: string | null;
   credential_url?: string | null;
-  document_id?: string | null;
   document_filename?: string | null;
   linked_skill_id?: string | null;
   linked_skill_name?: string | null;
@@ -40,6 +41,7 @@ export function CertificationsPage() {
   const [certs, setCerts] = useState<CertRow[]>([]);
   const [synced, setSynced] = useState<SyncedCredential[]>([]);
   const [taxonomy, setTaxonomy] = useState<OnetSkill[]>([]);
+  const [drawerOpen, setDrawerOpen] = useState(false);
   const [editingId, setEditingId] = useState<string | null>(null);
   const [msg, setMsg] = useState<string | null>(null);
   const [dupWarning, setDupWarning] = useState<string | null>(null);
@@ -69,7 +71,7 @@ export function CertificationsPage() {
     void loadAll();
   }, [loadAll]);
 
-  const resetForm = () => {
+  const openCreate = () => {
     setEditingId(null);
     setTitle('');
     setOrg('');
@@ -81,6 +83,22 @@ export function CertificationsPage() {
     setDocId(null);
     setDocName(null);
     setDupWarning(null);
+    setDrawerOpen(true);
+  };
+
+  const openEdit = (c: CertRow) => {
+    setEditingId(c.id);
+    setTitle(c.title);
+    setOrg(c.issuing_organization);
+    setIssueDate(c.issue_date?.slice(0, 10) ?? '');
+    setExpiryDate(c.expiry_date?.slice(0, 10) ?? '');
+    setCredId(c.credential_id ?? '');
+    setCredUrl(c.credential_url ?? '');
+    setSkillId(c.linked_skill_id ?? '');
+    setDocId(null);
+    setDocName(c.document_filename ?? null);
+    setDupWarning(null);
+    setDrawerOpen(true);
   };
 
   const handleUploadDoc = async (file: File | null) => {
@@ -123,9 +141,9 @@ export function CertificationsPage() {
           method: 'POST',
           body: JSON.stringify(payload),
         });
-        setMsg('Certification saved and linked to Skill Evidence.');
+        setMsg('Certification added.');
       }
-      resetForm();
+      setDrawerOpen(false);
       await loadAll();
     } catch (err) {
       const m = err instanceof Error ? err.message : 'Failed to save certificate';
@@ -135,11 +153,6 @@ export function CertificationsPage() {
         setMsg(m);
       }
     }
-  };
-
-  const handleSubmit = async (e: React.FormEvent) => {
-    e.preventDefault();
-    await submitCert(false);
   };
 
   const handleVerifyLink = async (id: string) => {
@@ -160,14 +173,14 @@ export function CertificationsPage() {
     const days = Math.ceil((new Date(expiry).getTime() - Date.now()) / (1000 * 60 * 60 * 24));
     if (days < 0) {
       return (
-        <span className="inline-flex items-center gap-1 rounded-full bg-rose-100 text-rose-800 px-2 py-0.5 text-[10px] font-bold">
+        <span className="inline-flex items-center gap-1 rounded-full bg-rose-50 text-rose-700 border border-rose-200 px-2.5 py-0.5 text-xs font-semibold">
           <AlertTriangle className="h-3 w-3" /> Expired
         </span>
       );
     }
     if (days <= 60) {
       return (
-        <span className="inline-flex items-center gap-1 rounded-full bg-amber-100 text-amber-800 px-2 py-0.5 text-[10px] font-bold">
+        <span className="inline-flex items-center gap-1 rounded-full bg-amber-50 text-amber-700 border border-amber-200 px-2.5 py-0.5 text-xs font-semibold">
           <AlertTriangle className="h-3 w-3" /> Expires in {days}d
         </span>
       );
@@ -177,242 +190,242 @@ export function CertificationsPage() {
 
   return (
     <DashboardLayout
-      title="Certifications & Training"
-      subtitle="Upload certificates, track expiration dates, verify issuer URLs, detect duplicates, and attach O*NET skill evidence"
+      title="Resume & Portfolio"
+      subtitle="Add training certificates, track expiration dates, and link them as proof for your skills."
+      actions={
+        <button
+          type="button"
+          onClick={openCreate}
+          className="inline-flex items-center gap-2 rounded-xl bg-[#2767B5] hover:bg-blue-600 px-4 py-2 text-xs font-semibold text-white"
+        >
+          <Plus className="h-4 w-4" /> Add Certificate
+        </button>
+      }
     >
+      <StudentHubTabs hub="portfolio" />
+
       {msg && (
-        <div className="mb-5 rounded-xl bg-[#1AA097]/15 border border-[#1AA097]/30 px-4 py-3 text-sm font-medium text-[#12203A]">
+        <div className="mb-5 rounded-xl bg-teal-50 border border-teal-200 px-4 py-3 text-sm font-medium text-[#0F766E]">
           {msg}
         </div>
       )}
 
-      {dupWarning && (
-        <div className="mb-5 rounded-xl bg-amber-50 border border-amber-300 px-4 py-3 flex flex-col sm:flex-row sm:items-center justify-between gap-3">
-          <div className="text-xs font-medium text-amber-900 flex items-center gap-2">
-            <AlertTriangle className="h-4 w-4 shrink-0" /> {dupWarning}
-          </div>
+      {certs.length === 0 && synced.length === 0 ? (
+        <div className="bg-white rounded-2xl border border-slate-200 p-10 text-center space-y-3 shadow-sm">
+          <BadgeCheck className="h-10 w-10 text-[#2767B5] mx-auto" />
+          <h3 className="text-base font-bold text-[#12203A]">No certificates added yet</h3>
+          <p className="text-sm text-slate-500 max-w-md mx-auto">
+            Add course completions or industry certifications to strengthen your profile.
+          </p>
           <button
-            type="button"
-            onClick={() => void submitCert(true)}
-            className="rounded-lg bg-amber-600 text-white px-3 py-1.5 text-xs font-semibold shrink-0"
+            onClick={openCreate}
+            className="inline-flex items-center gap-2 rounded-xl bg-[#2767B5] hover:bg-blue-600 px-4 py-2.5 text-sm font-semibold text-white"
           >
-            Add Anyway
+            <Plus className="h-4 w-4" /> Add Certificate
           </button>
+        </div>
+      ) : (
+        <div className="space-y-6">
+          <div className="grid md:grid-cols-2 gap-5">
+            {certs.map((c) => (
+              <div key={c.id} className="bg-white rounded-2xl border border-slate-200 p-5 shadow-sm space-y-3">
+                <div className="flex items-start justify-between gap-2">
+                  <div>
+                    <div className="flex flex-wrap items-center gap-2">
+                      {c.verification_status === 'verified' && (
+                        <span className="inline-flex items-center gap-1 rounded-full bg-emerald-50 text-emerald-700 border border-emerald-200 px-2.5 py-0.5 text-xs font-semibold">
+                          <CheckCircle2 className="h-3 w-3" /> Link Verified
+                        </span>
+                      )}
+                      {expiryBadge(c.expiry_date)}
+                    </div>
+                    <h3 className="font-bold text-[#12203A] text-base mt-1.5">{c.title}</h3>
+                    <p className="text-xs text-slate-600 mt-0.5">
+                      {c.issuing_organization}
+                      {c.credential_id ? ` · ID: ${c.credential_id}` : ''}
+                    </p>
+                  </div>
+                  <div className="flex items-center gap-1 shrink-0">
+                    <button onClick={() => openEdit(c)} className="p-1.5 rounded-lg hover:bg-slate-100 text-slate-400 hover:text-[#2767B5]">
+                      <Pencil className="h-4 w-4" />
+                    </button>
+                    <button onClick={() => void handleDelete(c.id)} className="p-1.5 rounded-lg hover:bg-slate-100 text-slate-400 hover:text-red-600">
+                      <Trash2 className="h-4 w-4" />
+                    </button>
+                  </div>
+                </div>
+
+                <div className="text-xs text-slate-500">
+                  {c.issue_date ? `Issued ${c.issue_date.slice(0, 10)}` : ''}
+                  {c.expiry_date ? ` · Expires ${c.expiry_date.slice(0, 10)}` : ''}
+                </div>
+
+                <div className="flex flex-wrap items-center justify-between gap-2 pt-2 border-t border-slate-100 text-xs">
+                  <div>
+                    {c.linked_skill_name && (
+                      <span className="inline-flex items-center gap-1 rounded-full bg-teal-50 text-[#0F766E] border border-teal-200 px-2.5 py-0.5 font-medium">
+                        <Link2 className="h-3 w-3" /> {c.linked_skill_name}
+                      </span>
+                    )}
+                  </div>
+                  <div className="flex items-center gap-3">
+                    {c.credential_url && (
+                      <>
+                        <a href={c.credential_url} target="_blank" rel="noreferrer" className="inline-flex items-center gap-1 text-[#2767B5] hover:underline font-semibold">
+                          Verify URL <ExternalLink className="h-3 w-3" />
+                        </a>
+                        {c.verification_status !== 'verified' && (
+                          <button onClick={() => void handleVerifyLink(c.id)} className="font-semibold text-[#1AA097] hover:underline">
+                            Check Link
+                          </button>
+                        )}
+                      </>
+                    )}
+                  </div>
+                </div>
+              </div>
+            ))}
+          </div>
+
+          {synced.length > 0 && (
+            <div className="bg-white rounded-2xl border border-slate-200 p-5 shadow-sm">
+              <h3 className="font-bold text-sm text-[#12203A] mb-3">Synced External Courses ({synced.length})</h3>
+              <div className="grid sm:grid-cols-2 lg:grid-cols-3 gap-3">
+                {synced.map((sc) => (
+                  <div key={sc.id} className="p-3 rounded-xl bg-slate-50 border border-slate-200 text-xs">
+                    <div className="font-semibold text-[#12203A]">{sc.external_course_title}</div>
+                    <div className="text-slate-500 mt-0.5">{sc.provider_name} · {sc.credential_code}</div>
+                  </div>
+                ))}
+              </div>
+            </div>
+          )}
         </div>
       )}
 
-      <div className="grid lg:grid-cols-12 gap-6">
-        <form
-          onSubmit={handleSubmit}
-          className="lg:col-span-5 bg-white rounded-2xl border border-slate-200/80 p-5 shadow-sm space-y-3.5"
-        >
-          <div className="flex items-center justify-between">
-            <h2 className="font-bold text-[#12203A] flex items-center gap-2">
-              <BadgeCheck className="h-4 w-4 text-[#2767B5]" />
-              {editingId ? 'Edit Certification' : 'Add Certification'}
-            </h2>
-            {editingId && (
-              <button type="button" onClick={resetForm} className="text-xs text-slate-500 hover:underline">
-                Cancel
-              </button>
-            )}
+      <SlideDrawer
+        open={drawerOpen}
+        onClose={() => setDrawerOpen(false)}
+        title={editingId ? 'Edit Certificate' : 'Add Certificate'}
+        subtitle="Include a verification URL or PDF so employers can trust the credential."
+      >
+        {dupWarning && (
+          <div className="mb-4 rounded-xl bg-amber-50 border border-amber-300 p-3 text-xs space-y-2 text-amber-900">
+            <div className="font-medium flex items-center gap-1.5">
+              <AlertTriangle className="h-4 w-4 shrink-0" /> {dupWarning}
+            </div>
+            <button
+              type="button"
+              onClick={() => void submitCert(true)}
+              className="rounded-lg bg-amber-600 text-white px-3 py-1 font-semibold"
+            >
+              Save Anyway
+            </button>
           </div>
+        )}
 
-          <input
-            required
-            value={title}
-            onChange={(e) => setTitle(e.target.value)}
-            placeholder="Certificate Title (e.g. AWS Solutions Architect)"
-            className="w-full rounded-xl border border-slate-300 px-3 py-2 text-sm"
-          />
-          <div className="grid grid-cols-2 gap-2.5">
+        <form
+          onSubmit={(e) => {
+            e.preventDefault();
+            void submitCert(false);
+          }}
+          className="space-y-4"
+        >
+          <div>
+            <label className="block text-xs font-semibold text-slate-700 mb-1">Certificate Title *</label>
             <input
               required
-              value={org}
-              onChange={(e) => setOrg(e.target.value)}
-              placeholder="Issuing Organization"
-              className="rounded-xl border border-slate-300 px-3 py-2 text-sm"
-            />
-            <input
-              value={credId}
-              onChange={(e) => setCredId(e.target.value)}
-              placeholder="Credential ID"
-              className="rounded-xl border border-slate-300 px-3 py-2 text-sm"
+              value={title}
+              onChange={(e) => setTitle(e.target.value)}
+              placeholder="e.g. AWS Cloud Practitioner"
+              className="w-full rounded-xl border border-slate-300 px-3 py-2 text-sm"
             />
           </div>
-          <div className="grid grid-cols-2 gap-2.5">
+          <div className="grid grid-cols-2 gap-3">
             <div>
-              <label className="block text-[11px] text-slate-500 mb-0.5">Issue Date</label>
+              <label className="block text-xs font-semibold text-slate-700 mb-1">Issued By *</label>
+              <input
+                required
+                value={org}
+                onChange={(e) => setOrg(e.target.value)}
+                placeholder="Coursera / AWS"
+                className="w-full rounded-xl border border-slate-300 px-3 py-2 text-sm"
+              />
+            </div>
+            <div>
+              <label className="block text-xs font-semibold text-slate-700 mb-1">Credential ID</label>
+              <input
+                value={credId}
+                onChange={(e) => setCredId(e.target.value)}
+                className="w-full rounded-xl border border-slate-300 px-3 py-2 text-sm"
+              />
+            </div>
+          </div>
+          <div className="grid grid-cols-2 gap-3">
+            <div>
+              <label className="block text-xs font-semibold text-slate-700 mb-1">Issue Date</label>
               <input
                 type="date"
                 value={issueDate}
                 onChange={(e) => setIssueDate(e.target.value)}
-                className="w-full rounded-xl border border-slate-300 px-2.5 py-1.5 text-xs"
+                className="w-full rounded-xl border border-slate-300 px-3 py-2 text-xs"
               />
             </div>
             <div>
-              <label className="block text-[11px] text-slate-500 mb-0.5">Expiry Date (Optional)</label>
+              <label className="block text-xs font-semibold text-slate-700 mb-1">Expiry Date (Optional)</label>
               <input
                 type="date"
                 value={expiryDate}
                 onChange={(e) => setExpiryDate(e.target.value)}
-                className="w-full rounded-xl border border-slate-300 px-2.5 py-1.5 text-xs"
+                className="w-full rounded-xl border border-slate-300 px-3 py-2 text-xs"
               />
             </div>
           </div>
-
-          <input
-            value={credUrl}
-            onChange={(e) => setCredUrl(e.target.value)}
-            placeholder="Credential Verification URL (https://...)"
-            className="w-full rounded-xl border border-slate-300 px-3 py-2 text-xs"
-          />
-
-          <select
-            value={skillId}
-            onChange={(e) => setSkillId(e.target.value)}
-            className="w-full rounded-xl border border-slate-300 px-3 py-2 text-xs bg-white"
-          >
-            <option value="">Map to O*NET Skill Evidence (Optional)</option>
-            {taxonomy.map((t) => (
-              <option key={t.id} value={t.id}>
-                {t.name} ({t.external_id})
-              </option>
-            ))}
-          </select>
-
+          <div>
+            <label className="block text-xs font-semibold text-slate-700 mb-1">Verification URL</label>
+            <input
+              value={credUrl}
+              onChange={(e) => setCredUrl(e.target.value)}
+              placeholder="https://..."
+              className="w-full rounded-xl border border-slate-300 px-3 py-2 text-sm"
+            />
+          </div>
+          <div>
+            <label className="block text-xs font-semibold text-slate-700 mb-1">Link to Skill (Optional)</label>
+            <select
+              value={skillId}
+              onChange={(e) => setSkillId(e.target.value)}
+              className="w-full rounded-xl border border-slate-300 px-3 py-2 text-sm bg-white"
+            >
+              <option value="">None</option>
+              {taxonomy.map((t) => (
+                <option key={t.id} value={t.id}>
+                  {t.name}
+                </option>
+              ))}
+            </select>
+          </div>
           <div className="p-3 rounded-xl bg-slate-50 border border-slate-200 text-xs space-y-1">
             <div className="font-semibold text-[#12203A] flex items-center gap-1.5">
-              <FileUp className="h-3.5 w-3.5 text-[#1AA097]" /> Certificate Document (PDF)
+              <FileUp className="h-3.5 w-3.5 text-[#1AA097]" /> Upload Certificate PDF (Optional)
             </div>
             <input
               type="file"
               accept=".pdf,.txt"
               onChange={(e) => void handleUploadDoc(e.target.files?.[0] ?? null)}
-              className="w-full text-[11px]"
+              className="w-full"
             />
-            {docName && <div className="text-[#1AA097] font-medium">✓ Attached: {docName}</div>}
+            {docName && <div className="text-[#0F766E] font-medium">✓ {docName}</div>}
           </div>
 
           <button
             type="submit"
-            className="w-full inline-flex items-center justify-center gap-1.5 rounded-xl bg-[#2767B5] hover:bg-blue-600 px-4 py-2.5 text-sm font-semibold text-white"
+            className="w-full rounded-xl bg-[#2767B5] hover:bg-blue-600 py-2.5 text-sm font-semibold text-white"
           >
-            <Plus className="h-4 w-4" /> {editingId ? 'Update Certificate' : 'Save Certification'}
+            {editingId ? 'Save Changes' : 'Save Certificate'}
           </button>
         </form>
-
-        <div className="lg:col-span-7 space-y-6">
-          <div className="bg-white rounded-2xl border border-slate-200/80 p-5 shadow-sm space-y-3">
-            <h2 className="font-bold text-[#12203A]">Your Certifications ({certs.length})</h2>
-            {certs.length === 0 ? (
-              <p className="text-sm text-slate-500">No certifications added yet.</p>
-            ) : (
-              certs.map((c) => (
-                <div key={c.id} className="p-4 rounded-xl bg-[#F1F5F9] border border-slate-200 space-y-2">
-                  <div className="flex items-start justify-between gap-2">
-                    <div>
-                      <div className="flex flex-wrap items-center gap-2">
-                        <span className="font-bold text-[#12203A] text-sm">{c.title}</span>
-                        {c.verification_status === 'verified' ? (
-                          <span className="inline-flex items-center gap-1 rounded-full bg-emerald-100 text-emerald-800 px-2 py-0.5 text-[10px] font-bold">
-                            <CheckCircle2 className="h-3 w-3" /> Link Verified
-                          </span>
-                        ) : (
-                          <span className="rounded-full bg-white border border-slate-200 px-2 py-0.5 text-[10px] font-semibold capitalize text-slate-600">
-                            {c.verification_status}
-                          </span>
-                        )}
-                        {expiryBadge(c.expiry_date)}
-                      </div>
-                      <div className="text-xs text-slate-600 mt-0.5">
-                        {c.issuing_organization}
-                        {c.credential_id ? ` · ID: ${c.credential_id}` : ''}
-                        {c.issue_date ? ` · Issued: ${c.issue_date.slice(0, 10)}` : ''}
-                        {c.expiry_date ? ` · Expires: ${c.expiry_date.slice(0, 10)}` : ''}
-                      </div>
-                    </div>
-                    <div className="flex items-center gap-1 shrink-0">
-                      <button
-                        onClick={() => {
-                          setEditingId(c.id);
-                          setTitle(c.title);
-                          setOrg(c.issuing_organization);
-                          setIssueDate(c.issue_date?.slice(0, 10) ?? '');
-                          setExpiryDate(c.expiry_date?.slice(0, 10) ?? '');
-                          setCredId(c.credential_id ?? '');
-                          setCredUrl(c.credential_url ?? '');
-                          setSkillId(c.linked_skill_id ?? '');
-                        }}
-                        className="p-1 text-slate-400 hover:text-[#2767B5]"
-                      >
-                        <Pencil className="h-3.5 w-3.5" />
-                      </button>
-                      <button
-                        onClick={() => void handleDelete(c.id)}
-                        className="p-1 text-slate-400 hover:text-red-600"
-                      >
-                        <Trash2 className="h-3.5 w-3.5" />
-                      </button>
-                    </div>
-                  </div>
-
-                  <div className="flex flex-wrap items-center justify-between gap-2 text-xs">
-                    <div className="flex flex-wrap items-center gap-2">
-                      {c.linked_skill_name && (
-                        <span className="inline-flex items-center gap-1 rounded-full bg-[#1AA097]/15 text-[#0F766E] px-2.5 py-0.5 text-[11px] font-medium">
-                          <Link2 className="h-3 w-3" /> {c.linked_skill_name}
-                        </span>
-                      )}
-                      {c.document_filename && (
-                        <span className="text-[11px] text-slate-500">PDF: {c.document_filename}</span>
-                      )}
-                    </div>
-                    <div className="flex items-center gap-3">
-                      {c.credential_url && (
-                        <>
-                          <a
-                            href={c.credential_url}
-                            target="_blank"
-                            rel="noreferrer"
-                            className="inline-flex items-center gap-1 text-[#2767B5] hover:underline font-medium"
-                          >
-                            Issuer Link <ExternalLink className="h-3 w-3" />
-                          </a>
-                          {c.verification_status !== 'verified' && (
-                            <button
-                              onClick={() => void handleVerifyLink(c.id)}
-                              className="font-semibold text-[#1AA097] hover:underline"
-                            >
-                              Verify Link
-                            </button>
-                          )}
-                        </>
-                      )}
-                    </div>
-                  </div>
-                </div>
-              ))
-            )}
-          </div>
-
-          <div className="bg-white rounded-2xl border border-slate-200/80 p-5 shadow-sm">
-            <h3 className="font-bold text-[#12203A] text-sm mb-3">
-              Synced External LMS Credentials ({synced.length})
-            </h3>
-            <div className="grid sm:grid-cols-2 gap-2.5">
-              {synced.map((sc) => (
-                <div key={sc.id} className="p-3 rounded-xl bg-[#F1F5F9] border border-slate-200 text-xs">
-                  <div className="font-semibold text-[#12203A]">{sc.external_course_title}</div>
-                  <div className="text-slate-600 mt-0.5">
-                    {sc.provider_name} · Code: {sc.credential_code}
-                  </div>
-                </div>
-              ))}
-            </div>
-          </div>
-        </div>
-      </div>
+      </SlideDrawer>
     </DashboardLayout>
   );
 }

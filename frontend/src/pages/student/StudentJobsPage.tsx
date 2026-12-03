@@ -3,6 +3,7 @@ import { Link } from 'react-router-dom';
 import { Briefcase, MapPin, Search } from 'lucide-react';
 import { apiRequest } from '../../api/client';
 import { DashboardLayout } from '../../components/DashboardLayout';
+import { StudentHubTabs } from '../../components/student/StudentHubTabs';
 import type { JobPosting } from '../../types';
 
 interface ApplicationRow {
@@ -55,9 +56,10 @@ export function StudentJobsPage() {
 
   return (
     <DashboardLayout
-      title="Find Jobs, Internships & Industry Projects"
-      subtitle="Search standardized O*NET skill requirements and track your applications"
+      title="Jobs & Skill Gap"
+      subtitle="Browse matching jobs and internships, inspect skill gaps, and follow your learning plan."
     >
+      <StudentHubTabs hub="career" />
       {notice && (
         <div className="mb-4 rounded-lg bg-[#1AA097]/15 border border-[#1AA097]/30 px-4 py-2.5 text-sm font-medium text-[#12203A]">
           {notice}

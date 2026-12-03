@@ -3,6 +3,7 @@ import { Link } from 'react-router-dom';
 import { Compass, ExternalLink, Sparkles } from 'lucide-react';
 import { apiRequest } from '../../api/client';
 import { DashboardLayout } from '../../components/DashboardLayout';
+import { StudentHubTabs } from '../../components/student/StudentHubTabs';
 
 interface RoadmapResource {
   id: string;
@@ -64,9 +65,10 @@ export function StudentRoadmapPage() {
 
   return (
     <DashboardLayout
-      title="Personalized Recommendations & Learning Roadmap"
-      subtitle="AI-sequenced beginner-to-advanced learning steps and personalized opportunity rankings"
+      title="Jobs & Skill Gap"
+      subtitle="Follow your step-by-step learning milestones to close missing job skills."
     >
+      <StudentHubTabs hub="career" />
       {/* Progress Summary */}
       <div className="bg-white rounded-xl border border-slate-200 p-5 shadow-sm mb-6 flex flex-col sm:flex-row sm:items-center justify-between gap-4">
         <div>

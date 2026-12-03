@@ -3,6 +3,7 @@ import { Link, useSearchParams } from 'react-router-dom';
 import { AlertTriangle, CheckCircle2, HelpCircle, RefreshCw, Sparkles } from 'lucide-react';
 import { apiRequest } from '../../api/client';
 import { DashboardLayout } from '../../components/DashboardLayout';
+import { StudentHubTabs } from '../../components/student/StudentHubTabs';
 import type { JobPosting, OnetOccupation } from '../../types';
 
 interface MatchAnalysisResponse {
@@ -112,9 +113,10 @@ export function StudentSkillGapPage() {
 
   return (
     <DashboardLayout
-      title="Skill-Gap Analysis & Match Explanation"
-      subtitle="Transparent comparison of your confirmed O*NET skills against target roles. Missing data is never treated as proof of missing competence."
+      title="Jobs & Skill Gap"
+      subtitle="Compare your confirmed skills against a target role to see exact strengths and missing skills."
     >
+      <StudentHubTabs hub="career" />
       {/* Target Selector Bar */}
       <div className="bg-white rounded-xl border border-slate-200 p-5 shadow-sm mb-6 flex flex-wrap items-end gap-4">
         <div>

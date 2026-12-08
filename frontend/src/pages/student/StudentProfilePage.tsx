@@ -524,13 +524,13 @@ export function StudentProfilePage() {
       {/* Hero Identity Card */}
       <div className="sb-card overflow-hidden mb-6">
         <div
-          className="h-32 relative"
+          className="h-24 relative"
           style={{
             background:
               'linear-gradient(125deg, var(--sb-sidebar) 0%, var(--sb-primary) 55%, var(--sb-accent) 100%)',
           }}
         >
-          <div className="absolute top-4 right-5 flex items-center gap-2 no-print">
+          <div className="absolute top-3.5 right-5 flex items-center gap-2 no-print">
             <button
               type="button"
               onClick={() => setActiveTab('privacy')}
@@ -547,9 +547,10 @@ export function StudentProfilePage() {
           </div>
         </div>
 
-        <div className="px-6 pb-6 -mt-12 flex flex-col lg:flex-row lg:items-end justify-between gap-6">
-          <div className="flex flex-col sm:flex-row sm:items-end gap-5">
-            <div className="relative h-24 w-24 rounded-2xl border-4 border-white bg-[#10243A] text-white flex items-center justify-center text-2xl font-bold overflow-hidden shadow-lg shrink-0">
+        <div className="px-6 pb-6">
+          {/* Avatar overlapping ONLY the cover bottom edge cleanly */}
+          <div className="flex items-end justify-between gap-4">
+            <div className="-mt-10 relative h-20 w-20 rounded-2xl border-4 border-white bg-[#10243A] text-white flex items-center justify-center text-xl font-bold overflow-hidden shadow-md shrink-0">
               {form.avatar_url ? (
                 <img src={form.avatar_url} alt={form.full_name} className="h-full w-full object-cover" />
               ) : (
@@ -568,10 +569,13 @@ export function StudentProfilePage() {
                 />
               </label>
             </div>
+          </div>
 
-            <div className="pt-2 space-y-1.5">
-              <div className="flex flex-wrap items-center gap-2.5">
-                <h2 className="font-display text-2xl font-bold text-[#10243A]">
+          {/* Clean 2-Column White Surface Content */}
+          <div className="mt-4 grid lg:grid-cols-12 gap-5 items-center">
+            <div className="lg:col-span-8 space-y-2.5 min-w-0">
+              <div className="flex flex-wrap items-center gap-2">
+                <h2 className="font-display text-2xl font-bold text-[#10243A] tracking-tight">
                   {form.full_name || 'Student Name'}
                 </h2>
                 {form.graduation_year && (
@@ -587,109 +591,130 @@ export function StudentProfilePage() {
                 )}
               </div>
 
-              <p className="text-sm text-slate-600 font-medium">
-                {form.headline || 'Add a concise headline highlighting your role focus and strengths'}
-              </p>
+              {form.headline ? (
+                <p className="text-sm text-slate-600 font-medium leading-relaxed">
+                  {form.headline}
+                </p>
+              ) : (
+                <button
+                  type="button"
+                  onClick={() => setEditDrawerOpen(true)}
+                  className="inline-flex items-center gap-1.5 text-xs font-semibold text-[#176B87] hover:underline no-print"
+                >
+                  <Edit3 className="h-3 w-3" /> Add a professional headline
+                </button>
+              )}
 
-              <div className="flex flex-wrap items-center gap-x-4 gap-y-1 text-xs text-slate-500">
+              <div className="flex flex-wrap items-center gap-x-4 gap-y-1.5 text-xs text-slate-500">
                 {(form.education || form.institution_name) && (
-                  <span className="inline-flex items-center gap-1">
-                    <GraduationCap className="h-3.5 w-3.5 text-[#176B87]" />
-                    {[form.education, form.department, form.institution_name]
+                  <span className="inline-flex items-center gap-1.5">
+                    <GraduationCap className="h-3.5 w-3.5 text-[#176B87] shrink-0" />
+                    {[
+                      form.education,
+                      form.department &&
+                      !form.education?.toLowerCase().includes(form.department.toLowerCase())
+                        ? form.department
+                        : null,
+                      form.institution_name,
+                    ]
                       .filter(Boolean)
                       .join(' · ')}
                   </span>
                 )}
                 {form.location && (
                   <span className="inline-flex items-center gap-1">
-                    <MapPin className="h-3.5 w-3.5 text-slate-400" /> {form.location}
+                    <MapPin className="h-3.5 w-3.5 text-slate-400 shrink-0" /> {form.location}
                   </span>
                 )}
                 {form.email && (
                   <span className="inline-flex items-center gap-1">
-                    <Mail className="h-3.5 w-3.5 text-slate-400" /> {form.email}
+                    <Mail className="h-3.5 w-3.5 text-slate-400 shrink-0" /> {form.email}
                   </span>
                 )}
                 {form.phone && (
                   <span className="inline-flex items-center gap-1">
-                    <Phone className="h-3.5 w-3.5 text-slate-400" /> {form.phone}
+                    <Phone className="h-3.5 w-3.5 text-slate-400 shrink-0" /> {form.phone}
                   </span>
                 )}
               </div>
 
-              <div className="flex flex-wrap items-center gap-2 pt-1 text-xs">
-                {form.linkedin_url && (
-                  <a
-                    href={form.linkedin_url}
-                    target="_blank"
-                    rel="noreferrer"
-                    className="inline-flex items-center gap-1.5 rounded-full bg-slate-100 hover:bg-slate-200/70 px-3 py-1 font-semibold text-[#10243A]"
-                  >
-                    <Linkedin className="h-3.5 w-3.5 text-[#0A66C2]" /> LinkedIn
-                    <ExternalLink className="h-3 w-3 opacity-60" />
-                  </a>
-                )}
-                {form.github_url && (
-                  <a
-                    href={form.github_url}
-                    target="_blank"
-                    rel="noreferrer"
-                    className="inline-flex items-center gap-1.5 rounded-full bg-slate-100 hover:bg-slate-200/70 px-3 py-1 font-semibold text-[#10243A]"
-                  >
-                    <Github className="h-3.5 w-3.5" /> GitHub
-                    <ExternalLink className="h-3 w-3 opacity-60" />
-                  </a>
-                )}
-                {form.portfolio_url && (
-                  <a
-                    href={form.portfolio_url}
-                    target="_blank"
-                    rel="noreferrer"
-                    className="inline-flex items-center gap-1.5 rounded-full bg-teal-50 hover:bg-teal-100/70 border border-teal-200 px-3 py-1 font-semibold text-[#0F766E]"
-                  >
-                    <Globe className="h-3.5 w-3.5" /> Portfolio
-                    <ExternalLink className="h-3 w-3 opacity-60" />
-                  </a>
-                )}
-              </div>
+              {(form.linkedin_url || form.github_url || form.portfolio_url) && (
+                <div className="flex flex-wrap items-center gap-2 pt-0.5 text-xs">
+                  {form.linkedin_url && (
+                    <a
+                      href={form.linkedin_url}
+                      target="_blank"
+                      rel="noreferrer"
+                      className="inline-flex items-center gap-1.5 rounded-full bg-slate-100 hover:bg-slate-200/70 px-3 py-1 font-semibold text-[#10243A]"
+                    >
+                      <Linkedin className="h-3.5 w-3.5 text-[#0A66C2]" /> LinkedIn
+                      <ExternalLink className="h-3 w-3 opacity-60" />
+                    </a>
+                  )}
+                  {form.github_url && (
+                    <a
+                      href={form.github_url}
+                      target="_blank"
+                      rel="noreferrer"
+                      className="inline-flex items-center gap-1.5 rounded-full bg-slate-100 hover:bg-slate-200/70 px-3 py-1 font-semibold text-[#10243A]"
+                    >
+                      <Github className="h-3.5 w-3.5" /> GitHub
+                      <ExternalLink className="h-3 w-3 opacity-60" />
+                    </a>
+                  )}
+                  {form.portfolio_url && (
+                    <a
+                      href={form.portfolio_url}
+                      target="_blank"
+                      rel="noreferrer"
+                      className="inline-flex items-center gap-1.5 rounded-full bg-teal-50 hover:bg-teal-100/70 border border-teal-200 px-3 py-1 font-semibold text-[#0F766E]"
+                    >
+                      <Globe className="h-3.5 w-3.5" /> Portfolio
+                      <ExternalLink className="h-3 w-3 opacity-60" />
+                    </a>
+                  )}
+                </div>
+              )}
+            </div>
+
+            {/* Clean Profile Strength Card inside right column */}
+            <div className="lg:col-span-4 flex lg:justify-end no-print">
+              <button
+                type="button"
+                onClick={() => setActiveTab('checklist')}
+                className="w-full lg:w-auto min-w-[240px] flex items-center gap-3.5 rounded-2xl border border-slate-200 bg-[#F2F5F8] hover:border-[#176B87]/50 hover:bg-slate-100/80 px-4 py-3 text-left transition-colors"
+              >
+                <div className="relative h-14 w-14 flex items-center justify-center shrink-0">
+                  <svg className="h-14 w-14 -rotate-90" viewBox="0 0 80 80">
+                    <circle cx="40" cy="40" r={ringRadius} fill="none" stroke="#CBD5E1" strokeWidth="7" />
+                    <circle
+                      cx="40"
+                      cy="40"
+                      r={ringRadius}
+                      fill="none"
+                      stroke="#16A6A1"
+                      strokeWidth="7"
+                      strokeLinecap="round"
+                      strokeDasharray={ringCirc}
+                      strokeDashoffset={ringOffset}
+                    />
+                  </svg>
+                  <span className="absolute text-xs font-extrabold text-[#10243A]">
+                    {completionPct}%
+                  </span>
+                </div>
+                <div className="min-w-0">
+                  <div className="text-xs font-bold text-[#10243A]">Profile Strength</div>
+                  <div className="text-[11px] text-slate-600 mt-0.5">
+                    {completedChecklistCount}/{checklist.length || 9} milestones done
+                  </div>
+                  <div className="text-[11px] font-semibold text-[#176B87] mt-0.5 inline-flex items-center gap-0.5">
+                    View checklist <ArrowRight className="h-3 w-3" />
+                  </div>
+                </div>
+              </button>
             </div>
           </div>
-
-          {/* Interactive Circular Completion Meter */}
-          <button
-            type="button"
-            onClick={() => setActiveTab('checklist')}
-            className="flex items-center gap-3.5 rounded-2xl border border-slate-200 bg-[#F2F5F8] hover:border-[#176B87]/50 px-4 py-3 text-left transition-colors shrink-0 no-print"
-          >
-            <div className="relative h-16 w-16 flex items-center justify-center shrink-0">
-              <svg className="h-16 w-16 -rotate-90" viewBox="0 0 80 80">
-                <circle cx="40" cy="40" r={ringRadius} fill="none" stroke="#CBD5E1" strokeWidth="7" />
-                <circle
-                  cx="40"
-                  cy="40"
-                  r={ringRadius}
-                  fill="none"
-                  stroke="#16A6A1"
-                  strokeWidth="7"
-                  strokeLinecap="round"
-                  strokeDasharray={ringCirc}
-                  strokeDashoffset={ringOffset}
-                />
-              </svg>
-              <span className="absolute text-xs font-extrabold text-[#10243A]">
-                {completionPct}%
-              </span>
-            </div>
-            <div>
-              <div className="text-xs font-bold text-[#10243A]">Profile Strength</div>
-              <div className="text-[11px] text-slate-600 mt-0.5">
-                {completedChecklistCount}/{checklist.length || 9} milestones done
-              </div>
-              <div className="text-[11px] font-semibold text-[#176B87] mt-0.5 inline-flex items-center gap-0.5">
-                View checklist <ArrowRight className="h-3 w-3" />
-              </div>
-            </div>
-          </button>
         </div>
       </div>
 

@@ -15,6 +15,7 @@ import {
 import { apiRequest } from '../../api/client';
 import { DashboardLayout } from '../../components/DashboardLayout';
 import { SlideDrawer } from '../../components/student/SlideDrawer';
+import { StudentHubTabs } from '../../components/student/StudentHubTabs';
 import type { OnetSkill } from '../../types';
 
 interface CertRow {
@@ -281,14 +282,15 @@ export function CertificationsPage({
 
   return (
     <DashboardLayout
-      title="Certifications & Achievements"
-      subtitle="Verify training credentials and showcase awards, hackathons, and campus leadership."
+      title="Portfolio"
+      subtitle="Verify training credentials and showcase awards, hackathons, and leadership."
       actions={
         activeTab === 'certifications' ? (
           <button
             type="button"
             onClick={openAddCert}
-            className="inline-flex items-center gap-2 rounded-xl bg-[#176B87] hover:bg-[#16A6A1] px-4 py-2 text-xs font-semibold text-white"
+            className="inline-flex items-center gap-2 rounded-full px-4 py-2 text-xs font-semibold text-white"
+            style={{ backgroundColor: 'var(--sb-primary)' }}
           >
             <Plus className="h-4 w-4" /> Add Certificate
           </button>
@@ -296,13 +298,15 @@ export function CertificationsPage({
           <button
             type="button"
             onClick={openAddAch}
-            className="inline-flex items-center gap-2 rounded-xl bg-[#176B87] hover:bg-[#16A6A1] px-4 py-2 text-xs font-semibold text-white"
+            className="inline-flex items-center gap-2 rounded-full px-4 py-2 text-xs font-semibold text-white"
+            style={{ backgroundColor: 'var(--sb-primary)' }}
           >
             <Plus className="h-4 w-4" /> Add Achievement
           </button>
         )
       }
     >
+      <StudentHubTabs hub="portfolio" />
       {/* Clean Two-Tab Switcher matching UI 7 */}
       <div className="mb-6 border-b border-slate-200 flex gap-2">
         <button

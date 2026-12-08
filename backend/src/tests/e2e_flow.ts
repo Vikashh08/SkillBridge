@@ -3,6 +3,7 @@
  * Run with the Docker Compose stack up: npm run test:e2e
  */
 import assert from 'node:assert/strict';
+import { findQuizAnswerTextByPrompt } from '../services/skillQuizBank.js';
 
 const BASE = process.env.E2E_API_URL ?? 'http://localhost:4000';
 
@@ -311,13 +312,65 @@ async function run() {
 
   const asmtGet = await req(`/api/students/me/assessments/${onetSkills[0].id}`, {}, rahulToken);
   assert.equal(asmtGet.status, 200);
+  const quizQuestions = asmtGet.json.questions as Array<{ id: string; prompt: string; options: string[] }>;
+  const quizSessionId = asmtGet.json.sessionId as string;
+  assert.ok(quizSessionId, 'Expected server-issued proctored sessionId');
+  assert.equal(quizQuestions.length, 6, 'Expected 6 randomized questions per attempt');
+  assert.equal('correctIndex' in quizQuestions[0], false, 'Correct answers must not leak to client');
+
+  // Verify missing sessionId is rejected
+  const noSessPost = await req(
+    `/api/students/me/assessments/${onetSkills[0].id}`,
+    { method: 'POST', body: JSON.stringify({ answers: {} }) },
+    rahulToken,
+  );
+  assert.equal(noSessPost.status, 400);
+
+  const solvedAnswers: Record<string, number> = {};
+  for (const item of quizQuestions) {
+    const expectedText = findQuizAnswerTextByPrompt(item.prompt);
+    const idx = expectedText ? item.options.indexOf(expectedText) : 0;
+    solvedAnswers[item.id] = idx >= 0 ? idx : 0;
+  }
+
   const asmtPost = await req(
     `/api/students/me/assessments/${onetSkills[0].id}`,
-    { method: 'POST', body: JSON.stringify({ answers: { q1: 0, q2: 1, q3: 0 } }) },
+    { method: 'POST', body: JSON.stringify({ sessionId: quizSessionId, answers: solvedAnswers }) },
     rahulToken,
   );
   assert.equal(asmtPost.status, 201);
   assert.equal(asmtPost.json.passed, true);
+  assert.equal(asmtPost.json.integrityStatus, 'clean');
+
+  // Replay protection: reusing the same sessionId must return 409
+  const replayPost = await req(
+    `/api/students/me/assessments/${onetSkills[0].id}`,
+    { method: 'POST', body: JSON.stringify({ sessionId: quizSessionId, answers: solvedAnswers }) },
+    rahulToken,
+  );
+  assert.equal(replayPost.status, 409);
+
+  // Anti-cheat proctoring test on skill[1]: 3 tab-switch violations invalidate + trigger cooldown
+  const cheatGet = await req(`/api/students/me/assessments/${onetSkills[1].id}`, {}, rahulToken);
+  assert.equal(cheatGet.status, 200);
+  const cheatSessionId = cheatGet.json.sessionId as string;
+  for (let v = 0; v < 2; v += 1) {
+    const tel = await req(
+      `/api/students/me/assessments/${onetSkills[1].id}/telemetry`,
+      { method: 'POST', body: JSON.stringify({ sessionId: cheatSessionId, eventType: 'tab_switch' }) },
+      rahulToken,
+    );
+    assert.equal(tel.json.invalidated, false);
+  }
+  const tel3 = await req(
+    `/api/students/me/assessments/${onetSkills[1].id}/telemetry`,
+    { method: 'POST', body: JSON.stringify({ sessionId: cheatSessionId, eventType: 'tab_switch' }) },
+    rahulToken,
+  );
+  assert.equal(tel3.json.invalidated, true);
+
+  const cooldownGet = await req(`/api/students/me/assessments/${onetSkills[1].id}`, {}, rahulToken);
+  assert.equal(cooldownGet.status, 429, 'Expected cooldown lock after invalidated attempt');
 
   console.log('5. Testing Password Reset & Session Revocation...');
   const forgot = await req('/api/auth/forgot-password', {

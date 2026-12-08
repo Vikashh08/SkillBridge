@@ -11,11 +11,18 @@ import {
 } from '../services/documentPipeline.js';
 import { createNotification } from '../services/notifications.js';
 import {
-  buildSkillAssessmentQuestions,
   computeProfileCompletion,
   detectMissingProfileInfo,
   fetchGithubRepoMetadata,
 } from '../services/studentIntelligence.js';
+import {
+  buildProctoredQuizAttempt,
+  QUIZ_COOLDOWN_MINUTES,
+  QUIZ_DURATION_SECONDS,
+  QUIZ_MAX_VIOLATIONS,
+  QUIZ_PASS_THRESHOLD,
+  type QuizBankQuestion,
+} from '../services/skillQuizBank.js';
 
 export const studentsRouter = Router();
 
@@ -1463,11 +1470,12 @@ studentsRouter.get('/me/verification', async (req, res) => {
       skill_name: string;
       external_id: string;
       category: string;
+      skill_group: string;
       proficiency: string;
       evidence_status: string;
       source_phrase: string | null;
     }>(
-      `SELECT ss.id, ss.skill_id, s.name AS skill_name, s.external_id, s.category,
+      `SELECT ss.id, ss.skill_id, s.name AS skill_name, s.external_id, s.category, s.skill_group,
               ss.proficiency, ss.evidence_status, ss.source_phrase
        FROM student_skills ss JOIN skills s ON s.id = ss.skill_id
        WHERE ss.student_id = $1 AND ss.confirmed_by_user = TRUE ORDER BY s.name ASC`,
@@ -1490,12 +1498,17 @@ studentsRouter.get('/me/verification', async (req, res) => {
       max_score: number;
       passed: boolean;
       evaluator_type: string;
+      integrity_status: string | null;
+      violation_count: number | null;
+      duration_seconds: number | null;
       verified_at: string | null;
+      created_at: string;
     }>('SELECT * FROM skill_assessments WHERE student_id = $1 ORDER BY created_at DESC', [userId]),
     query<{ id: string; title: string }>('SELECT id, title FROM student_projects WHERE student_id = $1', [userId]),
     query<{ id: string; title: string }>('SELECT id, title FROM student_certifications WHERE student_id = $1', [userId]),
   ]);
 
+  const cooldownCutoffMs = Date.now() - QUIZ_COOLDOWN_MINUTES * 60 * 1000;
   const items = skillsRes.rows.map((sk) => {
     const ev = evidenceRes.rows.filter((e) => e.skill_id === sk.skill_id);
     const asmt = assessRes.rows.filter((a) => a.skill_id === sk.skill_id);
@@ -1512,9 +1525,19 @@ studentsRouter.get('/me/verification', async (req, res) => {
       verificationTier = 'evidence_attached';
     }
 
+    const latestAttempt = asmt[0];
+    let cooldownUntil: string | null = null;
+    if (latestAttempt && !latestAttempt.passed) {
+      const createdMs = new Date(latestAttempt.created_at).getTime();
+      if (createdMs > cooldownCutoffMs) {
+        cooldownUntil = new Date(createdMs + QUIZ_COOLDOWN_MINUTES * 60 * 1000).toISOString();
+      }
+    }
+
     return {
       ...sk,
       verificationTier,
+      cooldownUntil,
       evidenceItems: ev,
       assessments: asmt,
     };
@@ -1619,24 +1642,234 @@ studentsRouter.post('/me/verification/request-endorsement', async (req, res) => 
   res.status(201).json({ status: 'pending_endorsement' });
 });
 
-studentsRouter.get('/me/assessments/:skillId', async (req, res) => {
-  const sk = await query<{ id: string; name: string; category: string; description: string }>(
-    'SELECT id, name, category, description FROM skills WHERE id = $1',
-    [req.params.skillId],
+async function getAssessmentCooldown(studentId: string, skillId: string): Promise<string | null> {
+  const latest = await query<{ passed: boolean; created_at: string }>(
+    `SELECT passed, created_at FROM skill_assessments
+     WHERE student_id = $1 AND skill_id = $2
+     ORDER BY created_at DESC LIMIT 1`,
+    [studentId, skillId],
   );
+  const row = latest.rows[0];
+  if (!row || row.passed) return null;
+  const elapsedMs = Date.now() - new Date(row.created_at).getTime();
+  const windowMs = QUIZ_COOLDOWN_MINUTES * 60 * 1000;
+  if (elapsedMs < windowMs) {
+    return new Date(new Date(row.created_at).getTime() + windowMs).toISOString();
+  }
+  return null;
+}
+
+function sanitizeQuestionsForClient(questions: QuizBankQuestion[]) {
+  return questions.map((q) => ({
+    id: q.id,
+    topic: q.topic,
+    prompt: q.prompt,
+    options: q.options,
+  }));
+}
+
+studentsRouter.get('/me/assessments/:skillId', async (req, res) => {
+  const userId = req.authUser!.id;
+  const sk = await query<{
+    id: string;
+    name: string;
+    category: string;
+    skill_group: string;
+    description: string;
+  }>('SELECT id, name, category, skill_group, description FROM skills WHERE id = $1', [
+    req.params.skillId,
+  ]);
   if (!sk.rowCount) {
     res.status(404).json({ error: 'Skill not found' });
     return;
   }
-  const questions = buildSkillAssessmentQuestions(sk.rows[0]).map((q) => ({
-    id: q.id,
-    prompt: q.prompt,
-    options: q.options,
-  }));
-  res.json({ skill: sk.rows[0], questions });
+
+  const cooldownUntil = await getAssessmentCooldown(userId, req.params.skillId);
+  if (cooldownUntil) {
+    const retryAfterSeconds = Math.max(
+      1,
+      Math.ceil((new Date(cooldownUntil).getTime() - Date.now()) / 1000),
+    );
+    res.status(429).json({
+      error: `Cooldown active after previous incomplete/failed attempt. Please wait ${Math.ceil(retryAfterSeconds / 60)} min before retrying.`,
+      cooldownUntil,
+      retryAfterSeconds,
+    });
+    return;
+  }
+
+  // Expire any stale in-progress sessions older than expires_at
+  await query(
+    `UPDATE skill_assessment_sessions
+     SET status = 'expired'
+     WHERE student_id = $1 AND skill_id = $2 AND status = 'in_progress' AND expires_at <= NOW()`,
+    [userId, req.params.skillId],
+  );
+
+  // Reuse active unexpired session so closing/reopening doesn't cherry-pick easier questions
+  const existing = await query<{
+    id: string;
+    question_payload: QuizBankQuestion[];
+    started_at: string;
+    expires_at: string;
+    tab_switch_count: number;
+  }>(
+    `SELECT id, question_payload, started_at, expires_at, tab_switch_count
+     FROM skill_assessment_sessions
+     WHERE student_id = $1 AND skill_id = $2 AND status = 'in_progress' AND expires_at > NOW()
+     ORDER BY started_at DESC LIMIT 1`,
+    [userId, req.params.skillId],
+  );
+
+  if (existing.rowCount) {
+    const sess = existing.rows[0];
+    res.json({
+      sessionId: sess.id,
+      startedAt: sess.started_at,
+      expiresAt: sess.expires_at,
+      durationSeconds: QUIZ_DURATION_SECONDS,
+      passThreshold: QUIZ_PASS_THRESHOLD,
+      maxViolations: QUIZ_MAX_VIOLATIONS,
+      violationCount: sess.tab_switch_count,
+      skill: sk.rows[0],
+      questions: sanitizeQuestionsForClient(sess.question_payload),
+    });
+    return;
+  }
+
+  const fullQuestions = buildProctoredQuizAttempt(sk.rows[0]);
+  const created = await query<{
+    id: string;
+    started_at: string;
+    expires_at: string;
+    tab_switch_count: number;
+  }>(
+    `INSERT INTO skill_assessment_sessions (student_id, skill_id, question_payload, expires_at)
+     VALUES ($1, $2, $3::jsonb, NOW() + ($4 || ' seconds')::interval)
+     RETURNING id, started_at, expires_at, tab_switch_count`,
+    [userId, req.params.skillId, JSON.stringify(fullQuestions), String(QUIZ_DURATION_SECONDS)],
+  );
+
+  res.json({
+    sessionId: created.rows[0].id,
+    startedAt: created.rows[0].started_at,
+    expiresAt: created.rows[0].expires_at,
+    durationSeconds: QUIZ_DURATION_SECONDS,
+    passThreshold: QUIZ_PASS_THRESHOLD,
+    maxViolations: QUIZ_MAX_VIOLATIONS,
+    violationCount: created.rows[0].tab_switch_count,
+    skill: sk.rows[0],
+    questions: sanitizeQuestionsForClient(fullQuestions),
+  });
+});
+
+const telemetrySchema = z.object({
+  sessionId: z.string().uuid(),
+  eventType: z.enum([
+    'tab_switch',
+    'window_blur',
+    'copy_attempt',
+    'context_menu',
+    'devtools_shortcut',
+    'fullscreen_exit',
+  ]),
+  detail: z.string().max(160).optional(),
+});
+
+studentsRouter.post('/me/assessments/:skillId/telemetry', async (req, res) => {
+  const parsed = telemetrySchema.safeParse(req.body);
+  if (!parsed.success) {
+    res.status(400).json({ error: parsed.error.flatten() });
+    return;
+  }
+  const userId = req.authUser!.id;
+  const sessRes = await query<{
+    id: string;
+    status: string;
+    started_at: string;
+    tab_switch_count: number;
+  }>(
+    `SELECT id, status, started_at, tab_switch_count
+     FROM skill_assessment_sessions
+     WHERE id = $1 AND student_id = $2 AND skill_id = $3`,
+    [parsed.data.sessionId, userId, req.params.skillId],
+  );
+  if (!sessRes.rowCount) {
+    res.status(404).json({ error: 'Assessment session not found' });
+    return;
+  }
+  const sess = sessRes.rows[0];
+  if (sess.status !== 'in_progress') {
+    res.json({
+      invalidated: sess.status === 'invalidated',
+      violationCount: sess.tab_switch_count,
+      maxViolations: QUIZ_MAX_VIOLATIONS,
+    });
+    return;
+  }
+
+  const eventPayload = JSON.stringify([
+    {
+      eventType: parsed.data.eventType,
+      detail: parsed.data.detail ?? null,
+      at: new Date().toISOString(),
+    },
+  ]);
+
+  const updated = await query<{ tab_switch_count: number }>(
+    `UPDATE skill_assessment_sessions
+     SET tab_switch_count = tab_switch_count + 1,
+         violation_events = violation_events || $1::jsonb
+     WHERE id = $2
+     RETURNING tab_switch_count`,
+    [eventPayload, sess.id],
+  );
+  const violationCount = updated.rows[0].tab_switch_count;
+  const invalidated = violationCount >= QUIZ_MAX_VIOLATIONS;
+
+  if (invalidated) {
+    await query(
+      `UPDATE skill_assessment_sessions
+       SET status = 'invalidated', submitted_at = NOW()
+       WHERE id = $1`,
+      [sess.id],
+    );
+    const sk = await query<{ name: string }>('SELECT name FROM skills WHERE id = $1', [
+      req.params.skillId,
+    ]);
+    const elapsedSeconds = Math.max(
+      1,
+      Math.round((Date.now() - new Date(sess.started_at).getTime()) / 1000),
+    );
+    await query(
+      `INSERT INTO skill_assessments (
+         student_id, skill_id, session_id, assessment_title, score, max_score, passed,
+         evaluator_type, evaluator_name, integrity_status, violation_count, duration_seconds
+       )
+       VALUES ($1, $2, $3, $4, 0, 100, FALSE, 'auto_quiz', 'SkillBridge Proctored Engine', 'invalidated', $5, $6)`,
+      [
+        userId,
+        req.params.skillId,
+        sess.id,
+        `${sk.rows[0]?.name ?? 'Skill'} Proctored Check (Invalidated)`,
+        violationCount,
+        elapsedSeconds,
+      ],
+    );
+  }
+
+  res.json({
+    invalidated,
+    violationCount,
+    maxViolations: QUIZ_MAX_VIOLATIONS,
+    cooldownUntil: invalidated
+      ? new Date(Date.now() + QUIZ_COOLDOWN_MINUTES * 60 * 1000).toISOString()
+      : null,
+  });
 });
 
 const submitAssessmentSchema = z.object({
+  sessionId: z.string().uuid(),
   answers: z.record(z.string(), z.number().int().min(0).max(5)),
 });
 
@@ -1647,38 +1880,109 @@ studentsRouter.post('/me/assessments/:skillId', async (req, res) => {
     return;
   }
   const userId = req.authUser!.id;
-  const sk = await query<{ id: string; name: string; category: string; description: string }>(
-    'SELECT id, name, category, description FROM skills WHERE id = $1',
-    [req.params.skillId],
-  );
+  const [sk, sessRes] = await Promise.all([
+    query<{ id: string; name: string; category: string; description: string }>(
+      'SELECT id, name, category, description FROM skills WHERE id = $1',
+      [req.params.skillId],
+    ),
+    query<{
+      id: string;
+      question_payload: QuizBankQuestion[];
+      started_at: string;
+      expires_at: string;
+      tab_switch_count: number;
+      status: string;
+    }>(
+      `SELECT id, question_payload, started_at, expires_at, tab_switch_count, status
+       FROM skill_assessment_sessions
+       WHERE id = $1 AND student_id = $2 AND skill_id = $3`,
+      [parsed.data.sessionId, userId, req.params.skillId],
+    ),
+  ]);
+
   if (!sk.rowCount) {
     res.status(404).json({ error: 'Skill not found' });
     return;
   }
-
-  const questions = buildSkillAssessmentQuestions(sk.rows[0]);
-  let correctCount = 0;
-  for (const q of questions) {
-    if (parsed.data.answers[q.id] === q.correctIndex) {
-      correctCount += 1;
-    }
+  if (!sessRes.rowCount) {
+    res.status(404).json({ error: 'Invalid or unknown assessment session' });
+    return;
   }
+
+  const sess = sessRes.rows[0];
+  if (sess.status === 'submitted') {
+    res.status(409).json({ error: 'This assessment session has already been submitted.' });
+    return;
+  }
+  if (sess.status === 'invalidated' || sess.tab_switch_count >= QUIZ_MAX_VIOLATIONS) {
+    res.status(403).json({
+      error: 'Assessment was invalidated due to proctoring integrity violations.',
+      invalidated: true,
+    });
+    return;
+  }
+
+  // Enforce server deadline (+15s network grace)
+  const graceMs = 15 * 1000;
+  if (Date.now() > new Date(sess.expires_at).getTime() + graceMs) {
+    await query(
+      `UPDATE skill_assessment_sessions SET status = 'expired', submitted_at = NOW() WHERE id = $1`,
+      [sess.id],
+    );
+    res.status(400).json({ error: 'Assessment time limit expired before submission.' });
+    return;
+  }
+
+  const questions = sess.question_payload;
+  let correctCount = 0;
+  const review = questions.map((q) => {
+    const selectedIndex = parsed.data.answers[q.id];
+    const isCorrect = selectedIndex === q.correctIndex;
+    if (isCorrect) correctCount += 1;
+    return {
+      id: q.id,
+      topic: q.topic,
+      prompt: q.prompt,
+      selectedIndex: typeof selectedIndex === 'number' ? selectedIndex : null,
+      correctIndex: q.correctIndex,
+      correctOption: q.options[q.correctIndex],
+      isCorrect,
+      explanation: q.explanation,
+    };
+  });
+
   const score = Math.round((correctCount / questions.length) * 100);
-  const passed = score >= 60;
+  const passed = score >= QUIZ_PASS_THRESHOLD;
+  const integrityStatus = sess.tab_switch_count > 0 ? 'flagged' : 'clean';
+  const durationSeconds = Math.max(
+    1,
+    Math.round((Date.now() - new Date(sess.started_at).getTime()) / 1000),
+  );
+
+  await query(
+    `UPDATE skill_assessment_sessions
+     SET status = 'submitted', submitted_at = NOW()
+     WHERE id = $1`,
+    [sess.id],
+  );
 
   const saved = await query(
     `INSERT INTO skill_assessments (
-       student_id, skill_id, assessment_title, score, max_score, passed,
-       evaluator_type, evaluator_name, verified_at
+       student_id, skill_id, session_id, assessment_title, score, max_score, passed,
+       evaluator_type, evaluator_name, integrity_status, violation_count, duration_seconds, verified_at
      )
-     VALUES ($1, $2, $3, $4, 100, $5, 'auto_quiz', 'SkillBridge Verification Engine', $6)
+     VALUES ($1, $2, $3, $4, $5, 100, $6, 'auto_quiz', 'SkillBridge Proctored Engine', $7, $8, $9, $10)
      RETURNING *`,
     [
       userId,
       sk.rows[0].id,
-      `${sk.rows[0].name} Practical Assessment`,
+      sess.id,
+      `${sk.rows[0].name} Proctored Assessment`,
       score,
       passed,
+      integrityStatus,
+      sess.tab_switch_count,
+      durationSeconds,
       passed ? new Date().toISOString() : null,
     ],
   );
@@ -1687,7 +1991,7 @@ studentsRouter.post('/me/assessments/:skillId', async (req, res) => {
     await query(
       `INSERT INTO skill_evidence (student_id, skill_id, evidence_type, reference_id, reference_title, verified_status)
        VALUES ($1, $2, 'assessment', $3, $4, 'assessed')`,
-      [userId, sk.rows[0].id, saved.rows[0].id, `${sk.rows[0].name} Assessment (${score}%)`],
+      [userId, sk.rows[0].id, saved.rows[0].id, `${sk.rows[0].name} Proctored Check (${score}%)`],
     );
     await query(
       `UPDATE student_skills SET evidence_status = 'verified', updated_at = NOW()
@@ -1700,8 +2004,16 @@ studentsRouter.post('/me/assessments/:skillId', async (req, res) => {
     assessment: saved.rows[0],
     score,
     passed,
+    passThreshold: QUIZ_PASS_THRESHOLD,
     correctCount,
     totalQuestions: questions.length,
+    integrityStatus,
+    violationCount: sess.tab_switch_count,
+    durationSeconds,
+    cooldownUntil: passed
+      ? null
+      : new Date(Date.now() + QUIZ_COOLDOWN_MINUTES * 60 * 1000).toISOString(),
+    review,
   });
 });
 

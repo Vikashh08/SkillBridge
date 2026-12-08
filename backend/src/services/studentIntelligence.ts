@@ -157,8 +157,11 @@ export async function fetchGithubRepoMetadata(
   };
 }
 
+import { buildProctoredQuizAttempt } from './skillQuizBank.js';
+
 export interface QuizQuestion {
   id: string;
+  topic?: string;
   prompt: string;
   options: string[];
   correctIndex: number;
@@ -168,88 +171,8 @@ export interface QuizQuestion {
 export function buildSkillAssessmentQuestions(skill: {
   name: string;
   category: string;
+  skill_group?: string | null;
   description: string;
 }): QuizQuestion[] {
-  const name = skill.name;
-  const cat = skill.category;
-
-  if (cat === 'soft') {
-    return [
-      {
-        id: 'q1',
-        prompt: `Which practice best demonstrates applied ${name} in an engineering team?`,
-        options: [
-          'Documenting clear expectations, listening actively, and aligning stakeholders early',
-          'Working completely in isolation until release day',
-          'Ignoring code review feedback to ship faster',
-          'Communicating only when an outage happens',
-        ],
-        correctIndex: 0,
-        explanation: `Effective ${name} relies on proactive alignment and clear documentation.`,
-      },
-      {
-        id: 'q2',
-        prompt: `How should ${name} be evidenced for recruiter and faculty verification?`,
-        options: [
-          'By listing the keyword once on a resume without context',
-          'Through concrete team project roles, leadership logs, or peer/faculty evaluations',
-          'Only by taking an unrelated multiple-choice math test',
-          'By keeping all team contributions private',
-        ],
-        correctIndex: 1,
-        explanation: 'SkillBridge distinguishes evidence-backed competence from unverified self-claims.',
-      },
-      {
-        id: 'q3',
-        prompt: `When conflict arises during sprint delivery, strong ${name} focuses on:`,
-        options: [
-          'Blaming junior contributors',
-          'Shared goals, objective trade-offs, and constructive resolution',
-          'Delaying decisions indefinitely',
-          'Escalating immediately without discussion',
-        ],
-        correctIndex: 1,
-        explanation: 'Constructive trade-off analysis resolves delivery bottlenecks cleanly.',
-      },
-    ];
-  }
-
-  return [
-    {
-      id: 'q1',
-      prompt: `What is a primary production engineering concern when applying ${name}?`,
-      options: [
-        'Correctness, maintainability, edge-case handling, and automated verification',
-        'Duplicating business logic across every controller',
-        'Disabling error handling and validation checks',
-        'Storing secrets directly inside frontend bundles',
-      ],
-      correctIndex: 0,
-      explanation: `Production use of ${name} prioritizes correctness, validation, and maintainability.`,
-    },
-    {
-      id: 'q2',
-      prompt: `Which artifact provides the strongest verifiable evidence for ${name} alongside this assessment?`,
-      options: [
-        'A plain text mention on a cover page',
-        'A documented repository, reproducible tests, or verified credential linked to the skill',
-        'An unlinked screenshot without source or context',
-        'Copying boilerplate without understanding dependencies',
-      ],
-      correctIndex: 1,
-      explanation: 'Pairing assessments with repository/credential artifacts yields verified confidence.',
-    },
-    {
-      id: 'q3',
-      prompt: `When troubleshooting a failure in a system built with ${name}, the recommended first step is:`,
-      options: [
-        'Reproducing the failure with minimal inputs and inspecting logs/telemetry',
-        'Deleting database migrations blindly',
-        'Rewriting the entire application before checking logs',
-        'Suppressing exceptions in production',
-      ],
-      correctIndex: 0,
-      explanation: 'Minimal reproduction plus telemetry inspection isolates root causes rapidly.',
-    },
-  ];
+  return buildProctoredQuizAttempt(skill);
 }

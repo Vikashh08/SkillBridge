@@ -60,6 +60,7 @@ matchesRouter.post(
     let targetTitle = '';
     let targetText = '';
     let targetJobId: string | null = null;
+    let targetMeta: Record<string, unknown> | null = null;
     let jobSkills: Array<{
       skill_id: string;
       skill_name: string;
@@ -71,8 +72,22 @@ matchesRouter.post(
     }> = [];
 
     if (parsed.data.jobId) {
-      const jobRes = await query<{ id: string; title: string; description: string }>(
-        'SELECT id, title, description FROM jobs WHERE id = $1',
+      const jobRes = await query<{
+        id: string;
+        title: string;
+        description: string;
+        opportunity_type: string;
+        location: string;
+        work_mode: string;
+        duration: string | null;
+        deadline: string | null;
+        organization_name: string;
+      }>(
+        `SELECT j.id, j.title, j.description, j.opportunity_type, j.location, j.work_mode,
+                j.duration, j.deadline, o.name AS organization_name
+         FROM jobs j
+         JOIN organizations o ON o.id = j.organization_id
+         WHERE j.id = $1`,
         [parsed.data.jobId],
       );
       if (!jobRes.rowCount) {
@@ -82,6 +97,14 @@ matchesRouter.post(
       targetJobId = jobRes.rows[0].id;
       targetTitle = jobRes.rows[0].title;
       targetText = `${jobRes.rows[0].title}. ${jobRes.rows[0].description}`;
+      const appCheck = await query<{ status: string }>(
+        'SELECT status FROM applications WHERE job_id = $1 AND student_id = $2 LIMIT 1',
+        [targetJobId, studentId],
+      );
+      targetMeta = {
+        ...jobRes.rows[0],
+        applicationStatus: appCheck.rows[0]?.status ?? null,
+      };
 
       const jsRes = await query(
         `SELECT js.skill_id, s.name AS skill_name, s.external_id, js.requirement_type,
@@ -93,16 +116,22 @@ matchesRouter.post(
       );
       jobSkills = jsRes.rows as typeof jobSkills;
     } else if (parsed.data.occupationId) {
-      const occRes = await query<{ id: string; title: string; description: string }>(
-        'SELECT id, title, description FROM onet_occupations WHERE id = $1',
-        [parsed.data.occupationId],
-      );
+      const occRes = await query<{
+        id: string;
+        title: string;
+        description: string;
+        soc_code: string;
+        job_zone: number;
+      }>('SELECT id, title, description, soc_code, job_zone FROM onet_occupations WHERE id = $1', [
+        parsed.data.occupationId,
+      ]);
       if (!occRes.rowCount) {
         res.status(404).json({ error: 'O*NET occupation not found' });
         return;
       }
       targetTitle = `O*NET Role: ${occRes.rows[0].title}`;
       targetText = `${occRes.rows[0].title}. ${occRes.rows[0].description}`;
+      targetMeta = occRes.rows[0];
 
       const osRes = await query(
         `SELECT os.skill_id, s.name AS skill_name, s.external_id,
@@ -133,11 +162,20 @@ matchesRouter.post(
       uncertainMappings: uncertainRes.rows,
     });
 
-    const missingSkillIds = analysis.missing_required.map((m) => m.skill_id);
-    const resourcesRes =
+    const missingSkillIds = Array.from(
+      new Set([
+        ...analysis.missing_required.map((m) => m.skill_id),
+        ...analysis.preferred_missing.map((m) => m.skill_id),
+      ]),
+    );
+    const allAnalyzedSkillIds = Array.from(
+      new Set(jobSkills.map((js) => js.skill_id)),
+    );
+
+    const [resourcesRes, skillMetaRes, coursesRes, historyRes] = await Promise.all([
       missingSkillIds.length > 0
-        ? await query(
-            `SELECT lr.*, s.name AS skill_name, COALESCE(slp.status, 'not_started') AS progress_status
+        ? query(
+            `SELECT lr.*, s.name AS skill_name, s.skill_group, COALESCE(slp.status, 'not_started') AS progress_status
              FROM learning_resources lr
              JOIN skills s ON s.id = lr.skill_id
              LEFT JOIN student_learning_progress slp ON slp.resource_id = lr.id AND slp.student_id = $2
@@ -145,7 +183,52 @@ matchesRouter.post(
              ORDER BY lr.difficulty ASC`,
             [missingSkillIds, studentId],
           )
-        : { rows: [] };
+        : Promise.resolve({ rows: [] }),
+      allAnalyzedSkillIds.length > 0
+        ? query<{ id: string; skill_group: string; category: string }>(
+            'SELECT id, skill_group, category FROM skills WHERE id = ANY($1::uuid[])',
+            [allAnalyzedSkillIds],
+          )
+        : Promise.resolve({ rows: [] }),
+      missingSkillIds.length > 0
+        ? query<{
+            course_id: string;
+            course_code: string;
+            course_name: string;
+            department: string;
+            semester: string | null;
+            outcome_code: string;
+            skill_id: string;
+            skill_name: string;
+            coverage_level: string;
+          }>(
+            `SELECT DISTINCT c.id AS course_id, c.code AS course_code, c.name AS course_name,
+                    c.department, c.semester, co.code AS outcome_code,
+                    s.id AS skill_id, s.name AS skill_name, os.coverage_level
+             FROM outcome_skills os
+             JOIN course_outcomes co ON co.id = os.outcome_id
+             JOIN courses c ON c.id = co.course_id
+             JOIN skills s ON s.id = os.skill_id
+             WHERE os.skill_id = ANY($1::uuid[]) AND os.review_status = 'confirmed'
+             ORDER BY c.code ASC
+             LIMIT 10`,
+            [missingSkillIds],
+          )
+        : Promise.resolve({ rows: [] }),
+      targetJobId
+        ? query<{ score: number; created_at: string }>(
+            `SELECT score::float, created_at FROM match_results
+             WHERE student_id = $1 AND job_id = $2
+             ORDER BY created_at DESC LIMIT 6`,
+            [studentId, targetJobId],
+          )
+        : Promise.resolve({ rows: [] }),
+    ]);
+
+    const skillGroups: Record<string, { skillGroup: string; category: string }> = {};
+    for (const row of skillMetaRes.rows) {
+      skillGroups[row.id] = { skillGroup: row.skill_group, category: row.category };
+    }
 
     let savedId: string | null = null;
     if (targetJobId) {
@@ -161,8 +244,14 @@ matchesRouter.post(
     res.json({
       matchId: savedId,
       targetTitle,
+      targetMeta,
       analysis,
+      skillGroups,
       recommendedResources: resourcesRes.rows,
+      relevantCourses: coursesRes.rows,
+      scoreHistory: [...historyRes.rows]
+        .reverse()
+        .map((h) => ({ score: Math.round(Number(h.score)), createdAt: h.created_at })),
     });
   },
 );

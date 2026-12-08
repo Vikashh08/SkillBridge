@@ -29,6 +29,10 @@ import {
   ProficiencyBadge,
   VerificationTierBadge,
 } from '../../components/student/SkillBadges';
+import {
+  SkillCategorySelector,
+  resolveSkillGroup,
+} from '../../components/SkillCategoryPicker';
 import type { OnetSkill } from '../../types';
 
 interface SkillEvidenceItem {
@@ -43,6 +47,7 @@ interface StudentSkillRow {
   skill_name: string;
   external_id: string;
   category: string;
+  skill_group?: string;
   proficiency: string;
   experience_months: number;
   evidence_status: string;
@@ -77,12 +82,12 @@ export function StudentSkillsPage() {
   const [projects, setProjects] = useState<ProjectOption[]>([]);
 
   const [categoryFilter, setCategoryFilter] = useState<(typeof CATEGORIES)[number]>('All');
+  const [groupFilter, setGroupFilter] = useState<string>('All');
   const [skillFilterText, setSkillFilterText] = useState('');
   const [drawerOpen, setDrawerOpen] = useState(false);
   const [showGrowth, setShowGrowth] = useState(false);
 
   // Add Drawer states
-  const [searchQuery, setSearchQuery] = useState('');
   const [selectedSkillId, setSelectedSkillId] = useState('');
   const [proficiency, setProficiency] = useState('intermediate');
   const [experienceMonths, setExperienceMonths] = useState(6);
@@ -115,15 +120,13 @@ export function StudentSkillsPage() {
     void loadAll();
   }, [loadAll]);
 
-  const filteredTaxonomy = useMemo(() => {
-    const q = searchQuery.trim().toLowerCase();
-    return taxonomy.filter(
-      (t) =>
-        !q ||
-        t.name.toLowerCase().includes(q) ||
-        (t.aliases ?? []).some((a) => a.toLowerCase().includes(q)),
-    );
-  }, [taxonomy, searchQuery]);
+  const availableGroups = useMemo(() => {
+    const groups = new Set<string>();
+    for (const s of skills) {
+      groups.add(resolveSkillGroup({ category: s.category as OnetSkill['category'], skill_group: s.skill_group }));
+    }
+    return Array.from(groups).sort((a, b) => a.localeCompare(b));
+  }, [skills]);
 
   const timelineData = useMemo(() => {
     const sorted = [...skills].sort(
@@ -183,10 +186,13 @@ export function StudentSkillsPage() {
 
   const filteredSkills = skills.filter((s) => {
     const catOk = categoryFilter === 'All' || s.category === categoryFilter;
+    const grp = resolveSkillGroup({ category: s.category as OnetSkill['category'], skill_group: s.skill_group });
+    const grpOk = groupFilter === 'All' || grp === groupFilter;
     const textOk =
       !skillFilterText.trim() ||
-      s.skill_name.toLowerCase().includes(skillFilterText.toLowerCase());
-    return catOk && textOk;
+      s.skill_name.toLowerCase().includes(skillFilterText.toLowerCase()) ||
+      grp.toLowerCase().includes(skillFilterText.toLowerCase());
+    return catOk && grpOk && textOk;
   });
 
   return (
@@ -264,6 +270,20 @@ export function StudentSkillsPage() {
               className="pl-8 pr-3 py-1.5 rounded-full border border-slate-200 bg-white text-xs w-44"
             />
           </div>
+          {availableGroups.length > 0 && (
+            <select
+              value={groupFilter}
+              onChange={(e) => setGroupFilter(e.target.value)}
+              className="rounded-full border border-slate-200 bg-white px-3 py-1.5 text-xs font-medium text-slate-700"
+            >
+              <option value="All">All Skill Groups</option>
+              {availableGroups.map((g) => (
+                <option key={g} value={g}>
+                  {g}
+                </option>
+              ))}
+            </select>
+          )}
           {CATEGORIES.map((cat) => (
             <button
               key={cat}
@@ -334,9 +354,14 @@ export function StudentSkillsPage() {
                 <div className="flex items-start justify-between gap-2">
                   <div>
                     <h3 className="font-bold text-[#12203A] text-base">{s.skill_name}</h3>
-                    <div className="text-xs text-slate-400 capitalize mt-0.5">
-                      {s.category}
-                      {s.experience_months > 0 ? ` · ${s.experience_months} months experience` : ''}
+                    <div className="flex flex-wrap items-center gap-1.5 text-xs text-slate-500 mt-0.5">
+                      <span className="rounded-md bg-slate-100 px-2 py-0.5 text-[11px] font-medium text-slate-700">
+                        {s.skill_group || s.category}
+                      </span>
+                      <span className="capitalize text-slate-400">· {s.category}</span>
+                      {s.experience_months > 0 && (
+                        <span className="text-slate-400">· {s.experience_months} mos</span>
+                      )}
                     </div>
                   </div>
                   <div className="flex items-center gap-1 shrink-0">
@@ -425,36 +450,15 @@ export function StudentSkillsPage() {
         open={drawerOpen}
         onClose={() => setDrawerOpen(false)}
         title="Add a Skill"
-        subtitle="Pick a skill from our standard catalog and rate your current comfort level."
+        subtitle="Select a category (e.g. Programming Languages, Cloud, Business) and pick your skill."
       >
         <form onSubmit={handleAddSkill} className="space-y-4">
-          <div>
-            <label className="block text-xs font-semibold text-slate-700 mb-1">Search Skill</label>
-            <div className="relative">
-              <Search className="h-4 w-4 text-slate-400 absolute left-3 top-2.5" />
-              <input
-                value={searchQuery}
-                onChange={(e) => setSearchQuery(e.target.value)}
-                placeholder="Type React, Python, SQL, Communication..."
-                className="w-full rounded-xl border border-slate-300 pl-9 pr-3 py-2 text-sm"
-              />
-            </div>
-          </div>
-
-          <div>
-            <label className="block text-xs font-semibold text-slate-700 mb-1">Select Skill *</label>
-            <select
-              value={selectedSkillId}
-              onChange={(e) => setSelectedSkillId(e.target.value)}
-              className="w-full rounded-xl border border-slate-300 px-3 py-2 text-sm bg-white"
-            >
-              {filteredTaxonomy.map((t) => (
-                <option key={t.id} value={t.id}>
-                  {t.name} ({t.category})
-                </option>
-              ))}
-            </select>
-          </div>
+          <SkillCategorySelector
+            taxonomy={taxonomy}
+            selectedSkillId={selectedSkillId}
+            onSelectSkillId={setSelectedSkillId}
+            existingSkillIds={skills.map((s) => s.skill_id)}
+          />
 
           <div className="grid grid-cols-2 gap-3">
             <div>

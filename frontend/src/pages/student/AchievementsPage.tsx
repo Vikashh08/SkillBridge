@@ -4,6 +4,7 @@ import { apiRequest } from '../../api/client';
 import { DashboardLayout } from '../../components/DashboardLayout';
 import { SlideDrawer } from '../../components/student/SlideDrawer';
 import { StudentHubTabs } from '../../components/student/StudentHubTabs';
+import { GroupedSkillOptions } from '../../components/SkillCategoryPicker';
 import type { OnetSkill } from '../../types';
 
 type AchievementCategory =
@@ -311,11 +312,7 @@ export function AchievementsPage() {
               className="w-full rounded-xl border border-slate-300 px-3 py-2 text-sm bg-white"
             >
               <option value="">None</option>
-              {taxonomy.map((t) => (
-                <option key={t.id} value={t.id}>
-                  {t.name}
-                </option>
-              ))}
+              <GroupedSkillOptions skills={taxonomy} />
             </select>
           </div>
           <div>

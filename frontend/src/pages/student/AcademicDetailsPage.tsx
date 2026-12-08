@@ -23,6 +23,7 @@ import {
 import { apiRequest } from '../../api/client';
 import { DashboardLayout } from '../../components/DashboardLayout';
 import { SlideDrawer } from '../../components/student/SlideDrawer';
+import { SkillCategoryMultiPicker } from '../../components/SkillCategoryPicker';
 import type { OnetSkill } from '../../types';
 
 interface SemesterRecord {
@@ -560,32 +561,16 @@ export function AcademicDetailsPage() {
                 {transcriptName && <div className="text-xs text-[#0F766E] mt-1">✓ {transcriptName}</div>}
               </div>
 
-              <div>
-                <div className="text-xs font-semibold text-slate-700 mb-1.5">Coursework Skills</div>
-                <div className="flex flex-wrap gap-1.5 max-h-24 overflow-y-auto">
-                  {taxonomy.slice(0, 12).map((sk) => {
-                    const active = selectedSkillIds.includes(sk.id);
-                    return (
-                      <button
-                        key={sk.id}
-                        type="button"
-                        onClick={() =>
-                          setSelectedSkillIds((prev) =>
-                            prev.includes(sk.id) ? prev.filter((id) => id !== sk.id) : [...prev, sk.id],
-                          )
-                        }
-                        className={`rounded-full px-2.5 py-0.5 text-[11px] font-medium border ${
-                          active
-                            ? 'bg-[#12203A] text-white border-[#12203A]'
-                            : 'bg-white text-slate-700 border-slate-200'
-                        }`}
-                      >
-                        {sk.name}
-                      </button>
-                    );
-                  })}
-                </div>
-              </div>
+              <SkillCategoryMultiPicker
+                taxonomy={taxonomy}
+                selectedIds={selectedSkillIds}
+                onToggle={(id) =>
+                  setSelectedSkillIds((prev) =>
+                    prev.includes(id) ? prev.filter((item) => item !== id) : [...prev, id],
+                  )
+                }
+                label="Coursework Skills"
+              />
             </div>
           )}
 

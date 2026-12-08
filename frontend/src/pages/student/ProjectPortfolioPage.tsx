@@ -16,6 +16,7 @@ import {
 import { apiRequest } from '../../api/client';
 import { DashboardLayout } from '../../components/DashboardLayout';
 import { SlideDrawer } from '../../components/student/SlideDrawer';
+import { SkillCategoryMultiPicker } from '../../components/SkillCategoryPicker';
 import type { OnetSkill } from '../../types';
 
 interface ProjectRow {
@@ -438,32 +439,16 @@ export function ProjectPortfolioPage() {
               </div>
             </div>
 
-            <div>
-              <label className="block text-xs font-semibold text-slate-700 mb-1.5">Skills Used</label>
-              <div className="flex flex-wrap gap-1.5 max-h-28 overflow-y-auto">
-                {taxonomy.slice(0, 14).map((sk) => {
-                  const active = skillIds.includes(sk.id);
-                  return (
-                    <button
-                      key={sk.id}
-                      type="button"
-                      onClick={() =>
-                        setSkillIds((prev) =>
-                          prev.includes(sk.id) ? prev.filter((i) => i !== sk.id) : [...prev, sk.id],
-                        )
-                      }
-                      className={`rounded-full px-2.5 py-0.5 text-xs font-medium border ${
-                        active
-                          ? 'bg-[#12203A] text-white border-[#12203A]'
-                          : 'bg-slate-50 text-slate-700 border-slate-200'
-                      }`}
-                    >
-                      {sk.name}
-                    </button>
-                  );
-                })}
-              </div>
-            </div>
+            <SkillCategoryMultiPicker
+              taxonomy={taxonomy}
+              selectedIds={skillIds}
+              onToggle={(id) =>
+                setSkillIds((prev) =>
+                  prev.includes(id) ? prev.filter((i) => i !== id) : [...prev, id],
+                )
+              }
+              label="Skills Used"
+            />
 
             <button
               type="button"

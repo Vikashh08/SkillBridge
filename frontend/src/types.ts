@@ -26,6 +26,7 @@ export interface OnetSkill {
   name: string;
   description: string;
   category: 'technical' | 'soft' | 'domain' | 'tool';
+  skill_group?: string;
   taxonomy_source: string;
   external_id: string;
   taxonomy_version: string;

@@ -2,6 +2,7 @@ import React, { useCallback, useEffect, useState } from 'react';
 import { BookmarkPlus, Plus, ShieldCheck, Sparkles, Trash2 } from 'lucide-react';
 import { apiRequest } from '../../api/client';
 import { DashboardLayout } from '../../components/DashboardLayout';
+import { GroupedSkillOptions } from '../../components/SkillCategoryPicker';
 import type { JobPosting, OnetSkill } from '../../types';
 
 interface CandidateMatch {
@@ -228,9 +229,7 @@ export function IndustryJobsPage() {
                   onChange={(e) => setReqSkillId(e.target.value)}
                   className="w-full rounded-lg border border-slate-300 px-2 py-1.5 text-xs bg-white"
                 >
-                  {skills.map((s) => (
-                    <option key={s.id} value={s.id}>{s.name}</option>
-                  ))}
+                  <GroupedSkillOptions skills={skills} />
                 </select>
               </div>
               <div>
@@ -240,9 +239,7 @@ export function IndustryJobsPage() {
                   onChange={(e) => setPrefSkillId(e.target.value)}
                   className="w-full rounded-lg border border-slate-300 px-2 py-1.5 text-xs bg-white"
                 >
-                  {skills.map((s) => (
-                    <option key={s.id} value={s.id}>{s.name}</option>
-                  ))}
+                  <GroupedSkillOptions skills={skills} />
                 </select>
               </div>
             </div>

@@ -15,6 +15,7 @@ import {
 import { apiRequest } from '../../api/client';
 import { DashboardLayout } from '../../components/DashboardLayout';
 import { SlideDrawer } from '../../components/student/SlideDrawer';
+import { GroupedSkillOptions } from '../../components/SkillCategoryPicker';
 import type { OnetSkill } from '../../types';
 
 interface CertRow {
@@ -564,9 +565,7 @@ export function CertificationsPage({
           <input value={cCredUrl} onChange={(e) => setCCredUrl(e.target.value)} placeholder="Verification URL (https://...)" className="w-full rounded-xl border border-slate-300 px-3 py-2 text-sm" />
           <select value={cSkillId} onChange={(e) => setCSkillId(e.target.value)} className="w-full rounded-xl border border-slate-300 px-3 py-2 text-sm bg-white">
             <option value="">Link to Skill (Optional)</option>
-            {taxonomy.map((t) => (
-              <option key={t.id} value={t.id}>{t.name}</option>
-            ))}
+            <GroupedSkillOptions skills={taxonomy} />
           </select>
           <div className="p-3 rounded-xl bg-slate-50 border border-slate-200 text-xs space-y-1">
             <div className="font-semibold text-[#10243A] flex items-center gap-1.5">
@@ -598,7 +597,7 @@ export function CertificationsPage({
           <input value={aOrg} onChange={(e) => setAOrg(e.target.value)} placeholder="Event / Organizer" className="w-full rounded-xl border border-slate-300 px-3 py-2 text-sm" />
           <select value={aSkillId} onChange={(e) => setASkillId(e.target.value)} className="w-full rounded-xl border border-slate-300 px-3 py-2 text-sm bg-white">
             <option value="">Link to Skill (Optional)</option>
-            {taxonomy.map((t) => <option key={t.id} value={t.id}>{t.name}</option>)}
+            <GroupedSkillOptions skills={taxonomy} />
           </select>
           <textarea rows={3} value={aDesc} onChange={(e) => setADesc(e.target.value)} placeholder="Description..." className="w-full rounded-xl border border-slate-300 px-3 py-2 text-sm" />
           <button type="submit" className="w-full rounded-xl bg-[#176B87] hover:bg-[#16A6A1] py-2.5 text-sm font-semibold text-white">

@@ -2,6 +2,7 @@ import React, { useCallback, useEffect, useState } from 'react';
 import { Briefcase, Check, Download, Info, Plus, Sparkles, X } from 'lucide-react';
 import { API_BASE, apiRequest } from '../../api/client';
 import { DashboardLayout } from '../../components/DashboardLayout';
+import { GroupedSkillOptions } from '../../components/SkillCategoryPicker';
 import type { JobPosting, OnetSkill } from '../../types';
 
 interface CourseItem {
@@ -296,9 +297,7 @@ export function AcademicianDashboardPage() {
                     onChange={(e) => setMapSkillId(e.target.value)}
                     className="flex-1 rounded-lg border border-slate-300 px-3 py-2 text-sm bg-white"
                   >
-                    {skills.map((s) => (
-                      <option key={s.id} value={s.id}>{s.name} ({s.external_id})</option>
-                    ))}
+                    <GroupedSkillOptions skills={skills} showExternalId />
                   </select>
                   <button
                     onClick={() => void handleMapOutcome(false)}

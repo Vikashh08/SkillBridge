@@ -2,6 +2,7 @@ import React, { useCallback, useEffect, useState } from 'react';
 import { Award, BadgeCheck, FileCheck, Plus, Trash2, Upload } from 'lucide-react';
 import { API_BASE, apiRequest } from '../../api/client';
 import { DashboardLayout } from '../../components/DashboardLayout';
+import { SkillCategoryMultiPicker } from '../../components/SkillCategoryPicker';
 import type { OnetSkill } from '../../types';
 
 interface NormalizedProject {
@@ -401,30 +402,12 @@ export function StudentPortfolioPage() {
               placeholder="Your individual contribution..."
               className="w-full rounded-lg border border-slate-300 px-3 py-2 text-sm"
             />
-            <div>
-              <div className="text-xs font-medium text-slate-600 mb-1.5">
-                Link O*NET Skills Demonstrated (creates Skill Evidence):
-              </div>
-              <div className="flex flex-wrap gap-1.5">
-                {taxonomy.slice(0, 10).map((sk) => {
-                  const active = projSkillIds.includes(sk.id);
-                  return (
-                    <button
-                      key={sk.id}
-                      type="button"
-                      onClick={() => toggleProjSkill(sk.id)}
-                      className={`rounded-full px-2.5 py-1 text-[11px] font-medium border ${
-                        active
-                          ? 'bg-[#12203A] text-white border-[#12203A]'
-                          : 'bg-[#F1F5F9] text-slate-700 border-slate-200'
-                      }`}
-                    >
-                      {sk.name}
-                    </button>
-                  );
-                })}
-              </div>
-            </div>
+            <SkillCategoryMultiPicker
+              taxonomy={taxonomy}
+              selectedIds={projSkillIds}
+              onToggle={toggleProjSkill}
+              label="Link Skills Demonstrated (creates Skill Evidence)"
+            />
             <button
               type="submit"
               className="inline-flex items-center gap-1.5 rounded-lg bg-[#12203A] hover:bg-[#1B2E52] px-4 py-2 text-sm font-semibold text-white"

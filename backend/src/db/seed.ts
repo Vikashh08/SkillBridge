@@ -8,16 +8,18 @@ export async function seedDatabase(): Promise<void> {
   try {
     await client.query('BEGIN');
 
-    // 1. Seed O*NET skills and curated learning resources
+    // 1. Seed O*NET & SkillBridge catalog skills + learning resources
     const skillIdByExternalId = new Map<string, string>();
     for (const skill of ONET_SKILLS) {
+      const taxonomySource = skill.taxonomySource ?? 'O*NET';
       const res = await client.query<{ id: string }>(
-        `INSERT INTO skills (name, description, category, taxonomy_source, external_id, taxonomy_version, aliases)
-         VALUES ($1, $2, $3, 'O*NET', $4, $5, $6)
+        `INSERT INTO skills (name, description, category, skill_group, taxonomy_source, external_id, taxonomy_version, aliases)
+         VALUES ($1, $2, $3, $4, $5, $6, $7, $8)
          ON CONFLICT (taxonomy_source, external_id) DO UPDATE
            SET name = EXCLUDED.name,
                description = EXCLUDED.description,
                category = EXCLUDED.category,
+               skill_group = EXCLUDED.skill_group,
                taxonomy_version = EXCLUDED.taxonomy_version,
                aliases = EXCLUDED.aliases
          RETURNING id`,
@@ -25,6 +27,8 @@ export async function seedDatabase(): Promise<void> {
           skill.name,
           skill.description,
           skill.category,
+          skill.skillGroup,
+          taxonomySource,
           skill.externalId,
           ONET_TAXONOMY_VERSION,
           skill.aliases,

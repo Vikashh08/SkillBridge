@@ -480,7 +480,7 @@ studentsRouter.get('/me/skills', async (req, res) => {
   const userId = req.authUser!.id;
   const [rows, evidenceRes, assessRes] = await Promise.all([
     query(
-      `SELECT ss.id, ss.skill_id, s.name AS skill_name, s.external_id, s.category,
+      `SELECT ss.id, ss.skill_id, s.name AS skill_name, s.external_id, s.category, s.skill_group,
               s.taxonomy_source, s.taxonomy_version, ss.proficiency, ss.experience_months,
               ss.evidence_status, ss.source_phrase, ss.confidence, ss.evidence_text,
               ss.confirmed_by_user, ss.created_at, ss.updated_at

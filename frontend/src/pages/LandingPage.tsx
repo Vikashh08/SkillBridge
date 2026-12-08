@@ -21,7 +21,6 @@ interface PublicInsights {
     onet_occupations: number;
     mapped_courses: number;
   };
-  topDemandedSkills: Array<{ name: string; external_id: string; demand_count: number }>;
   featuredOpportunities: Array<{
     id: string;
     title: string;
@@ -42,37 +41,31 @@ export function LandingPage() {
   }, []);
 
   return (
-    <div id="home" className="min-h-screen bg-[#F2F5F8] text-slate-900">
-      {/* Top Navbar */}
-      <header className="bg-[#10243A] text-white sticky top-0 z-30 border-b border-white/10">
-        <div className="max-w-7xl mx-auto px-6 h-16 flex items-center justify-between">
+    <div id="home" className="min-h-screen bg-[#F6F8FB] text-slate-900">
+      {/* Clean Sticky Glass Navbar */}
+      <header className="bg-white/85 backdrop-blur-md sticky top-0 z-30 border-b border-slate-200/80">
+        <div className="max-w-6xl mx-auto px-6 h-16 flex items-center justify-between">
           <Link to="/" className="flex items-center gap-2.5">
-            <div className="h-9 w-9 rounded-xl bg-gradient-to-br from-[#176B87] to-[#16A6A1] flex items-center justify-center font-bold text-white">
+            <div className="h-9 w-9 rounded-xl bg-gradient-to-br from-[#0F7694] to-[#14B8A6] flex items-center justify-center font-bold text-white shadow-sm">
               SB
             </div>
-            <div>
-              <span className="font-bold text-lg tracking-tight block leading-none">SkillBridge</span>
-              <span className="text-[10px] text-[#16A6A1] font-medium">Connect Skills. Build Careers.</span>
-            </div>
+            <span className="font-bold text-lg tracking-tight text-[#0F1E33]">SkillBridge</span>
           </Link>
 
-          <nav className="hidden md:flex items-center gap-7 text-sm text-slate-300">
-            <a href="#home" className="hover:text-white transition-colors">Home</a>
-            <a href="#roles" className="hover:text-white transition-colors">About</a>
-            <a href="#features" className="hover:text-white transition-colors">Features</a>
-            <a href="#contact" className="hover:text-white transition-colors">Contact</a>
+          <nav className="hidden md:flex items-center gap-8 text-sm font-medium text-slate-600">
+            <a href="#home" className="hover:text-[#0F1E33] transition-colors">Home</a>
+            <a href="#roles" className="hover:text-[#0F1E33] transition-colors">About</a>
+            <a href="#how-it-works" className="hover:text-[#0F1E33] transition-colors">Features</a>
+            <a href="#contact" className="hover:text-[#0F1E33] transition-colors">Contact</a>
           </nav>
 
           <div className="flex items-center gap-3">
-            <Link
-              to="/login"
-              className="px-4 py-2 text-sm font-medium text-slate-200 hover:text-white transition-colors"
-            >
+            <Link to="/login" className="px-4 py-2 text-sm font-semibold text-slate-700 hover:text-[#0F1E33]">
               Login
             </Link>
             <Link
               to="/select-role"
-              className="px-4 py-2 rounded-xl bg-[#176B87] hover:bg-[#16A6A1] text-sm font-semibold text-white transition-colors"
+              className="px-4 py-2 rounded-full bg-[#0F1E33] hover:bg-[#0F7694] text-sm font-semibold text-white transition-colors shadow-sm"
             >
               Get Started
             </Link>
@@ -80,213 +73,129 @@ export function LandingPage() {
         </div>
       </header>
 
-      {/* Hero Section */}
-      <section className="bg-[#10243A] text-white py-20 px-6">
-        <div className="max-w-7xl mx-auto grid lg:grid-cols-12 gap-12 items-center">
-          <div className="lg:col-span-7">
-            <span className="inline-flex items-center gap-2 rounded-full bg-[#16A6A1]/15 border border-[#16A6A1]/40 px-3.5 py-1 text-xs font-semibold text-[#16A6A1] mb-5">
-              <Sparkles className="h-3.5 w-3.5" />
-              Connect Skills. Build Careers.
-            </span>
-            <h1 className="text-4xl sm:text-5xl font-extrabold tracking-tight leading-tight">
-              Bridge the Gap Between Education and Industry.
-            </h1>
-            <p className="mt-5 text-lg text-slate-300 max-w-2xl leading-relaxed">
-              An intelligent platform connecting student capabilities, academic learning, and real-world industry requirements.
-            </p>
-            <div className="mt-8 flex flex-wrap gap-4">
-              <a
-                href="#how-it-works"
-                className="inline-flex items-center gap-2 px-6 py-3 rounded-xl border border-white/25 hover:bg-white/10 font-semibold text-white transition-colors"
-              >
-                Explore Platform
-              </a>
-              <Link
-                to="/select-role"
-                className="inline-flex items-center gap-2 px-6 py-3 rounded-xl bg-[#176B87] hover:bg-[#16A6A1] font-semibold text-white shadow-sm transition-colors"
-              >
-                Get Started <ArrowRight className="h-4 w-4" />
-              </Link>
-            </div>
+      {/* Airy Modern Hero */}
+      <section className="relative overflow-hidden bg-gradient-to-b from-[#0F1E33] via-[#122944] to-[#133854] text-white py-24 px-6">
+        <div className="max-w-4xl mx-auto text-center">
+          <span className="inline-flex items-center gap-2 rounded-full bg-white/10 border border-white/15 px-4 py-1.5 text-xs font-semibold text-[#5EEAD4] mb-6">
+            <Sparkles className="h-3.5 w-3.5" />
+            Connect Skills. Build Careers.
+          </span>
+          <h1 className="text-4xl sm:text-5xl font-extrabold tracking-tight leading-tight">
+            Bridge the Gap Between Education and Industry.
+          </h1>
+          <p className="mt-5 text-lg text-slate-300 max-w-2xl mx-auto leading-relaxed">
+            An intelligent platform connecting student capabilities, academic learning, and real-world industry requirements.
+          </p>
+          <div className="mt-9 flex flex-wrap justify-center gap-4">
+            <Link
+              to="/select-role"
+              className="inline-flex items-center gap-2 px-7 py-3.5 rounded-full bg-[#14B8A6] hover:bg-teal-400 font-semibold text-[#0F1E33] shadow-lg transition-all"
+            >
+              Get Started <ArrowRight className="h-4 w-4" />
+            </Link>
+            <a
+              href="#how-it-works"
+              className="inline-flex items-center gap-2 px-7 py-3.5 rounded-full border border-white/25 hover:bg-white/10 font-semibold text-white transition-colors"
+            >
+              Explore Platform
+            </a>
           </div>
 
-          <div className="lg:col-span-5">
-            <div className="bg-[#162F4A] border border-white/10 rounded-2xl p-6 shadow-xl">
-              <div className="text-xs font-semibold uppercase tracking-wider text-[#16A6A1]">
-                Live Platform Statistics
-              </div>
-              <div className="mt-4 grid grid-cols-2 gap-4">
-                <div className="bg-[#10243A] rounded-xl p-4 border border-white/5">
-                  <div className="text-2xl font-bold text-white">
-                    {insights?.counts.onet_skills ?? '—'}
-                  </div>
-                  <div className="text-xs text-slate-300 mt-1">Standardized Skills</div>
-                </div>
-                <div className="bg-[#10243A] rounded-xl p-4 border border-white/5">
-                  <div className="text-2xl font-bold text-white">
-                    {insights?.counts.onet_occupations ?? '—'}
-                  </div>
-                  <div className="text-xs text-slate-300 mt-1">Career Occupations</div>
-                </div>
-                <div className="bg-[#10243A] rounded-xl p-4 border border-white/5">
-                  <div className="text-2xl font-bold text-[#16A6A1]">
-                    {insights?.counts.published_jobs ?? '—'}
-                  </div>
-                  <div className="text-xs text-slate-300 mt-1">Active Opportunities</div>
-                </div>
-                <div className="bg-[#10243A] rounded-xl p-4 border border-white/5">
-                  <div className="text-2xl font-bold text-white">
-                    {insights?.counts.mapped_courses ?? '—'}
-                  </div>
-                  <div className="text-xs text-slate-300 mt-1">Mapped Courses</div>
-                </div>
-              </div>
-              <p className="mt-4 text-xs text-slate-400">
-                Real counts pulled live from SkillBridge PostgreSQL records.
-              </p>
+          {/* Floating Real Stats Bar */}
+          <div className="mt-14 grid grid-cols-2 sm:grid-cols-4 gap-4 bg-white/5 border border-white/10 backdrop-blur-md rounded-2xl p-5">
+            <div>
+              <div className="text-2xl font-bold text-white">{insights?.counts.onet_skills ?? '—'}</div>
+              <div className="text-xs text-slate-300 mt-0.5">Standardized Skills</div>
+            </div>
+            <div>
+              <div className="text-2xl font-bold text-white">{insights?.counts.onet_occupations ?? '—'}</div>
+              <div className="text-xs text-slate-300 mt-0.5">Career Paths</div>
+            </div>
+            <div>
+              <div className="text-2xl font-bold text-[#5EEAD4]">{insights?.counts.published_jobs ?? '—'}</div>
+              <div className="text-xs text-slate-300 mt-0.5">Active Jobs</div>
+            </div>
+            <div>
+              <div className="text-2xl font-bold text-white">{insights?.counts.mapped_courses ?? '—'}</div>
+              <div className="text-xs text-slate-300 mt-0.5">Mapped Courses</div>
             </div>
           </div>
         </div>
       </section>
 
-      {/* Platform Overview — Four Stakeholders */}
-      <section id="roles" className="max-w-7xl mx-auto px-6 py-16">
-        <div className="text-center max-w-2xl mx-auto">
-          <h2 className="text-3xl font-bold text-[#10243A]">Built for Every Stakeholder</h2>
-          <p className="mt-2 text-slate-600">
-            Separate role-based workspaces keep student portfolios, industry hiring, and academic planning organized.
+      {/* Four Stakeholder Portals */}
+      <section id="roles" className="max-w-6xl mx-auto px-6 py-20">
+        <div className="text-center max-w-xl mx-auto mb-12">
+          <h2 className="text-3xl font-bold text-[#0F1E33] tracking-tight">Designed for Clarity</h2>
+          <p className="mt-2.5 text-slate-600 text-sm">
+            Every user gets a clean, focused workspace tailored to their goals.
           </p>
         </div>
-        <div className="mt-10 grid sm:grid-cols-2 lg:grid-cols-4 gap-6">
+
+        <div className="grid sm:grid-cols-2 lg:grid-cols-4 gap-6">
           {[
             {
               title: 'Students',
-              icon: <GraduationCap className="h-6 w-6 text-[#176B87]" />,
-              desc: 'Build your profile, showcase skills and verified projects, analyze skill gaps, and apply to matching roles.',
+              icon: <GraduationCap className="h-6 w-6 text-[#0F7694]" />,
+              desc: 'Build a verified skill portfolio, spot job gaps, and follow a guided learning plan.',
             },
             {
               title: 'Industry',
-              icon: <Briefcase className="h-6 w-6 text-[#16A6A1]" />,
-              desc: 'Publish jobs and internships, discover skilled candidates transparently, and review shared portfolios.',
+              icon: <Briefcase className="h-6 w-6 text-[#14B8A6]" />,
+              desc: 'Publish internships & jobs and discover candidates backed by verified skills.',
             },
             {
               title: 'Academicians',
-              icon: <BookOpen className="h-6 w-6 text-[#176B87]" />,
-              desc: 'Manage courses and learning outcomes, map coursework to industry standards, and guide student growth.',
+              icon: <BookOpen className="h-6 w-6 text-[#0F7694]" />,
+              desc: 'Align course outcomes with real industry demand effortlessly.',
             },
             {
               title: 'Institutions',
-              icon: <Building2 className="h-6 w-6 text-[#16A6A1]" />,
-              desc: 'Monitor academic and industry alignment, verify institutional records, and oversee account approvals.',
+              icon: <Building2 className="h-6 w-6 text-[#14B8A6]" />,
+              desc: 'Track placement readiness, approve accounts, and verify academic credentials.',
             },
           ].map((role) => (
-            <div key={role.title} className="bg-white rounded-xl p-6 border border-slate-200 shadow-sm hover:border-[#176B87]/40 transition-colors">
-              <div className="h-11 w-11 rounded-xl bg-[#F2F5F8] flex items-center justify-center mb-4">
+            <div key={role.title} className="sb-card p-6 hover:-translate-y-0.5 transition-all">
+              <div className="h-11 w-11 rounded-xl bg-slate-100 flex items-center justify-center mb-4">
                 {role.icon}
               </div>
-              <h3 className="text-lg font-bold text-[#10243A]">{role.title}</h3>
+              <h3 className="text-lg font-bold text-[#0F1E33]">{role.title}</h3>
               <p className="mt-2 text-sm text-slate-600 leading-relaxed">{role.desc}</p>
             </div>
           ))}
         </div>
       </section>
 
-      {/* How It Works */}
-      <section id="how-it-works" className="bg-white border-y border-slate-200 py-16 px-6">
-        <div className="max-w-7xl mx-auto">
-          <h2 className="text-3xl font-bold text-[#10243A] text-center">How It Works</h2>
-          <p className="mt-2 text-slate-600 text-center max-w-2xl mx-auto">
-            Four transparent steps from uploading your resume to closing skill gaps and landing roles.
-          </p>
-          <div className="mt-10 grid md:grid-cols-4 gap-6">
+      {/* Simple 4-Step Flow */}
+      <section id="how-it-works" className="bg-white border-y border-slate-200/80 py-20 px-6">
+        <div className="max-w-6xl mx-auto">
+          <div className="text-center max-w-xl mx-auto mb-12">
+            <h2 className="text-3xl font-bold text-[#0F1E33] tracking-tight">How SkillBridge Works</h2>
+            <p className="mt-2 text-sm text-slate-600">Simple steps from resume upload to career readiness.</p>
+          </div>
+          <div className="grid md:grid-cols-4 gap-6">
             {[
-              {
-                step: '01',
-                title: 'Build Your Profile',
-                desc: 'Add academics, skills, projects, and resumes in one structured place.',
-                icon: <Layers className="h-5 w-5 text-[#176B87]" />,
-              },
-              {
-                step: '02',
-                title: 'AI Skill Mapping',
-                desc: 'AI extracts skills from resumes and maps them to O*NET standards for your review.',
-                icon: <Compass className="h-5 w-5 text-[#16A6A1]" />,
-              },
-              {
-                step: '03',
-                title: 'Compare & Verify',
-                desc: 'Verify skills with project proof or quizzes and spot missing skills for target jobs.',
-                icon: <CheckCircle2 className="h-5 w-5 text-[#176B87]" />,
-              },
-              {
-                step: '04',
-                title: 'Match & Grow',
-                desc: 'Get matched with internships and follow a clear learning roadmap.',
-                icon: <ShieldCheck className="h-5 w-5 text-[#16A6A1]" />,
-              },
+              { step: '01', title: 'Create Profile', desc: 'Add education, projects, and upload a resume.', icon: <Layers className="h-5 w-5 text-[#0F7694]" /> },
+              { step: '02', title: 'Review AI Skills', desc: 'Approve skills spotted by AI on your profile.', icon: <Compass className="h-5 w-5 text-[#14B8A6]" /> },
+              { step: '03', title: 'Verify & Check Gaps', desc: 'Attach proof and see what jobs ask for.', icon: <CheckCircle2 className="h-5 w-5 text-[#0F7694]" /> },
+              { step: '04', title: 'Apply With Confidence', desc: 'Get matched with roles and close missing gaps.', icon: <ShieldCheck className="h-5 w-5 text-[#14B8A6]" /> },
             ].map((item) => (
-              <div key={item.step} className="rounded-xl bg-[#F2F5F8] p-5 border border-slate-200">
-                <div className="flex items-center justify-between">
-                  <span className="text-xs font-bold text-[#176B87]">STEP {item.step}</span>
+              <div key={item.step} className="rounded-2xl bg-[#F6F8FB] p-6 border border-slate-200/70">
+                <div className="flex items-center justify-between mb-3">
+                  <span className="text-xs font-bold text-[#0F7694]">STEP {item.step}</span>
                   {item.icon}
                 </div>
-                <h3 className="mt-3 font-bold text-[#10243A]">{item.title}</h3>
-                <p className="mt-1.5 text-sm text-slate-600">{item.desc}</p>
+                <h3 className="font-bold text-[#0F1E33]">{item.title}</h3>
+                <p className="mt-1.5 text-sm text-slate-600 leading-relaxed">{item.desc}</p>
               </div>
             ))}
           </div>
         </div>
       </section>
 
-      {/* Key Features & Live Opportunities */}
-      <section id="features" className="max-w-7xl mx-auto px-6 py-16 grid lg:grid-cols-12 gap-8">
-        <div className="lg:col-span-7 bg-white rounded-xl p-6 border border-slate-200 shadow-sm">
-          <div className="flex items-center justify-between mb-4">
-            <h3 className="text-lg font-bold text-[#10243A]">Featured Opportunities</h3>
-            <Link to="/login" className="text-sm font-semibold text-[#176B87] hover:underline">
-              Sign in to apply →
-            </Link>
-          </div>
-          <div className="space-y-3">
-            {insights?.featuredOpportunities.map((opp) => (
-              <div
-                key={opp.id}
-                className="flex items-center justify-between p-4 rounded-xl bg-[#F2F5F8] border border-slate-200/80"
-              >
-                <div>
-                  <div className="font-semibold text-[#10243A]">{opp.title}</div>
-                  <div className="text-xs text-slate-600 mt-0.5">
-                    {opp.organization_name} · {opp.location} · {opp.work_mode}
-                  </div>
-                </div>
-                <span className="rounded-full bg-white border border-slate-200 px-3 py-1 text-xs font-semibold text-[#176B87] capitalize">
-                  {opp.opportunity_type.replace('_', ' ')}
-                </span>
-              </div>
-            )) ?? <div className="text-sm text-slate-500">Connecting to live platform listings...</div>}
-          </div>
-        </div>
-
-        <div className="lg:col-span-5 bg-white rounded-xl p-6 border border-slate-200 shadow-sm">
-          <h3 className="text-lg font-bold text-[#10243A] mb-4">Key Capabilities</h3>
-          <div className="space-y-3">
-            {[
-              { title: 'AI Skill Mapping', desc: 'Extracts technical & soft skills from resumes with student approval.' },
-              { title: 'Explainable Job Matching', desc: 'Shows exact matched skills vs. missing skills for every role.' },
-              { title: 'Curriculum Alignment', desc: 'Connects academic coursework and outcomes directly to industry needs.' },
-            ].map((feat) => (
-              <div key={feat.title} className="p-3.5 rounded-xl bg-[#F2F5F8] border border-slate-200/80">
-                <div className="font-semibold text-sm text-[#10243A]">{feat.title}</div>
-                <div className="text-xs text-slate-600 mt-0.5">{feat.desc}</div>
-              </div>
-            ))}
-          </div>
-        </div>
-      </section>
-
-      <footer id="contact" className="bg-[#10243A] text-slate-400 py-8 px-6 border-t border-white/10">
-        <div className="max-w-7xl mx-auto flex flex-col sm:flex-row items-center justify-between gap-4 text-sm">
-          <div>SkillBridge — Connect Skills. Build Careers.</div>
+      <footer id="contact" className="bg-[#0F1E33] text-slate-400 py-10 px-6">
+        <div className="max-w-6xl mx-auto flex flex-col sm:flex-row items-center justify-between gap-4 text-sm">
+          <div className="font-medium text-slate-300">SkillBridge — Connect Skills. Build Careers.</div>
           <div className="flex gap-6">
             <a href="#roles" className="hover:text-white">About</a>
             <a href="#contact" className="hover:text-white">Contact</a>

@@ -11,8 +11,7 @@ import {
   Map,
   Sparkles,
   Target,
-  Trophy,
-  UserCheck,
+  User,
 } from 'lucide-react';
 
 export type StudentHubKey = 'profile' | 'skills' | 'portfolio' | 'career';
@@ -25,41 +24,40 @@ interface TabDef {
 
 const HUB_TABS: Record<StudentHubKey, TabDef[]> = {
   profile: [
-    { label: 'Personal Profile', to: '/student/profile', icon: <UserCheck className="h-4 w-4" /> },
-    { label: 'Academic Details', to: '/student/academics', icon: <GraduationCap className="h-4 w-4" /> },
-    { label: 'Career Goals', to: '/student/career-preferences', icon: <Target className="h-4 w-4" /> },
+    { label: 'Overview', to: '/student/profile', icon: <User className="h-3.5 w-3.5" /> },
+    { label: 'Academics', to: '/student/academics', icon: <GraduationCap className="h-3.5 w-3.5" /> },
+    { label: 'Career Goals', to: '/student/career-preferences', icon: <Target className="h-3.5 w-3.5" /> },
   ],
   skills: [
-    { label: 'My Skills', to: '/student/skills', icon: <Sparkles className="h-4 w-4" /> },
-    { label: 'Skill Verification', to: '/student/verification', icon: <Award className="h-4 w-4" /> },
+    { label: 'My Skills', to: '/student/skills', icon: <Sparkles className="h-3.5 w-3.5" /> },
+    { label: 'Verify Skills', to: '/student/verification', icon: <Award className="h-3.5 w-3.5" /> },
   ],
   portfolio: [
-    { label: 'Resumes', to: '/student/resumes', icon: <FileText className="h-4 w-4" /> },
-    { label: 'Projects', to: '/student/projects', icon: <FolderGit2 className="h-4 w-4" /> },
-    { label: 'Certifications', to: '/student/certifications', icon: <BadgeCheck className="h-4 w-4" /> },
-    { label: 'Achievements', to: '/student/achievements', icon: <Trophy className="h-4 w-4" /> },
+    { label: 'Projects', to: '/student/projects', icon: <FolderGit2 className="h-3.5 w-3.5" /> },
+    { label: 'Resumes & AI', to: '/student/resumes', icon: <FileText className="h-3.5 w-3.5" /> },
+    { label: 'Certs & Awards', to: '/student/certifications', icon: <BadgeCheck className="h-3.5 w-3.5" /> },
   ],
   career: [
-    { label: 'Jobs & Internships', to: '/student/jobs', icon: <Briefcase className="h-4 w-4" /> },
-    { label: 'Skill Gap Analysis', to: '/student/skill-gap', icon: <Compass className="h-4 w-4" /> },
-    { label: 'Learning Roadmap', to: '/student/roadmap', icon: <Map className="h-4 w-4" /> },
+    { label: 'Jobs', to: '/student/jobs', icon: <Briefcase className="h-3.5 w-3.5" /> },
+    { label: 'Skill Gap', to: '/student/skill-gap', icon: <Compass className="h-3.5 w-3.5" /> },
+    { label: 'Learning Plan', to: '/student/roadmap', icon: <Map className="h-3.5 w-3.5" /> },
   ],
 };
 
 export function StudentHubTabs({ hub }: { hub: StudentHubKey }) {
   const tabs = HUB_TABS[hub];
   return (
-    <div className="mb-6 border-b border-slate-200 no-print">
-      <nav className="flex flex-wrap gap-1 -mb-px" aria-label="Section tabs">
+    <div className="mb-6 no-print">
+      <div className="inline-flex flex-wrap gap-1 rounded-2xl bg-slate-200/60 p-1">
         {tabs.map((tab) => (
           <NavLink
             key={tab.to}
             to={tab.to}
             className={({ isActive }) =>
-              `inline-flex items-center gap-2 px-4 py-2.5 text-sm font-semibold border-b-2 transition-colors ${
+              `inline-flex items-center gap-2 px-4 py-2 rounded-xl text-xs font-semibold transition-all ${
                 isActive
-                  ? 'border-[#2767B5] text-[#2767B5]'
-                  : 'border-transparent text-slate-500 hover:text-[#12203A] hover:border-slate-300'
+                  ? 'bg-white text-[#10243A] shadow-sm'
+                  : 'text-slate-600 hover:text-[#10243A]'
               }`
             }
           >
@@ -67,7 +65,7 @@ export function StudentHubTabs({ hub }: { hub: StudentHubKey }) {
             <span>{tab.label}</span>
           </NavLink>
         ))}
-      </nav>
+      </div>
     </div>
   );
 }

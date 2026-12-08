@@ -64,8 +64,8 @@ interface ProfileData {
   education: string;
   department: string;
   program: string;
-  graduation_year: number;
-  current_semester: number;
+  graduation_year: number | '';
+  current_semester: number | '';
   cgpa: number | '';
   interests: string[];
   career_goals: string;
@@ -221,6 +221,8 @@ export function StudentProfilePage() {
   const [previewData, setPreviewData] = useState<RecruiterPreviewData | null>(null);
   const [bannerMsg, setBannerMsg] = useState<{ text: string; tone: 'ok' | 'warn' } | null>(null);
   const [formError, setFormError] = useState<string | null>(null);
+  const [savingProfile, setSavingProfile] = useState(false);
+  const [loadingPreview, setLoadingPreview] = useState(false);
   const [copiedSummary, setCopiedSummary] = useState(false);
 
   const applyBundle = useCallback(
@@ -339,8 +341,14 @@ export function StudentProfilePage() {
 
   const handleSaveProfile = async (e: React.FormEvent) => {
     e.preventDefault();
+    if (savingProfile) return;
     setFormError(null);
+    setSavingProfile(true);
     try {
+      const gradYearNum = form.graduation_year === '' ? undefined : Number(form.graduation_year);
+      const semNum = form.current_semester === '' ? null : Number(form.current_semester);
+      const cgpaNum = form.cgpa === '' ? null : Number(form.cgpa);
+
       const res = await apiRequest<{
         profile: ProfileData;
         profileCompletionPct: number;
@@ -360,9 +368,9 @@ export function StudentProfilePage() {
           education: form.education,
           department: form.department,
           program: form.program,
-          graduationYear: Number(form.graduation_year),
-          currentSemester: form.current_semester ? Number(form.current_semester) : null,
-          cgpa: form.cgpa !== '' ? Number(form.cgpa) : null,
+          graduationYear: gradYearNum,
+          currentSemester: semNum,
+          cgpa: cgpaNum,
           interests: interestsInput
             .split(',')
             .map((s) => s.trim())
@@ -376,6 +384,8 @@ export function StudentProfilePage() {
       setBannerMsg({ text: 'Profile updated and change history logged.', tone: 'ok' });
     } catch (err) {
       setFormError(err instanceof Error ? err.message : 'Could not update profile.');
+    } finally {
+      setSavingProfile(false);
     }
   };
 
@@ -385,6 +395,8 @@ export function StudentProfilePage() {
       visibilitySettings: Partial<VisibilitySettings>;
     }>,
   ) => {
+    const prevVis = form.portfolio_visibility;
+    const prevSettings = visibilitySettings;
     const nextSettings = patch.visibilitySettings
       ? { ...visibilitySettings, ...patch.visibilitySettings }
       : visibilitySettings;
@@ -393,25 +405,55 @@ export function StudentProfilePage() {
       setForm((prev) => ({ ...prev, portfolio_visibility: patch.portfolioVisibility! }));
     }
 
-    const res = await apiRequest<{
-      profile: ProfileData;
-      profileCompletionPct: number;
-      completionChecklist?: ChecklistItem[];
-      history?: HistoryEntry[];
-    }>('/api/students/me/profile', {
-      method: 'PUT',
-      body: JSON.stringify({
-        portfolioVisibility: patch.portfolioVisibility,
-        visibilitySettings: patch.visibilitySettings ? nextSettings : undefined,
-      }),
-    });
-    applyBundle(res);
-    setBannerMsg({ text: 'Privacy & recruiter visibility preferences saved.', tone: 'ok' });
+    try {
+      const res = await apiRequest<{
+        profile: ProfileData;
+        profileCompletionPct: number;
+        completionChecklist?: ChecklistItem[];
+        history?: HistoryEntry[];
+      }>('/api/students/me/profile', {
+        method: 'PUT',
+        body: JSON.stringify({
+          portfolioVisibility: patch.portfolioVisibility,
+          visibilitySettings: patch.visibilitySettings ? nextSettings : undefined,
+        }),
+      });
+      applyBundle(res);
+      setBannerMsg({ text: 'Privacy & recruiter visibility preferences saved.', tone: 'ok' });
+    } catch (err) {
+      setForm((prev) => ({ ...prev, portfolio_visibility: prevVis }));
+      setVisibilitySettings(prevSettings);
+      setBannerMsg({
+        text: err instanceof Error ? err.message : 'Unable to update privacy preferences.',
+        tone: 'warn',
+      });
+    }
   };
 
   const openRecruiterPreview = async () => {
-    const res = await apiRequest<RecruiterPreviewData>('/api/students/me/profile-preview');
-    setPreviewData(res);
+    setLoadingPreview(true);
+    try {
+      const res = await apiRequest<RecruiterPreviewData>('/api/students/me/profile-preview');
+      setPreviewData(res);
+    } catch (err) {
+      setBannerMsg({
+        text: err instanceof Error ? err.message : 'Unable to load recruiter preview.',
+        tone: 'warn',
+      });
+    } finally {
+      setLoadingPreview(false);
+    }
+  };
+
+  const handlePrintProfile = () => {
+    try {
+      window.print();
+    } catch {
+      setBannerMsg({
+        text: 'Use Ctrl/Cmd + P in your browser to save your profile as PDF.',
+        tone: 'warn',
+      });
+    }
   };
 
   const handleCopySummary = async () => {
@@ -431,11 +473,22 @@ export function StudentProfilePage() {
       .join('\n');
 
     try {
-      await navigator.clipboard.writeText(summaryText);
+      if (navigator.clipboard?.writeText) {
+        await navigator.clipboard.writeText(summaryText);
+      } else {
+        const ta = document.createElement('textarea');
+        ta.value = summaryText;
+        ta.style.position = 'fixed';
+        ta.style.opacity = '0';
+        document.body.appendChild(ta);
+        ta.select();
+        document.execCommand('copy');
+        document.body.removeChild(ta);
+      }
       setCopiedSummary(true);
       window.setTimeout(() => setCopiedSummary(false), 2000);
     } catch {
-      setBannerMsg({ text: 'Clipboard access blocked by browser.', tone: 'warn' });
+      setBannerMsg({ text: 'Clipboard copy unavailable in this browser context.', tone: 'warn' });
     }
   };
 
@@ -488,14 +541,16 @@ export function StudentProfilePage() {
           </button>
           <button
             type="button"
+            disabled={loadingPreview}
             onClick={() => void openRecruiterPreview()}
             className="inline-flex items-center gap-1.5 rounded-full border border-slate-300 bg-white hover:bg-slate-50 px-3.5 py-2 text-xs font-semibold text-[#10243A]"
           >
-            <Eye className="h-3.5 w-3.5" style={{ color: 'var(--sb-primary)' }} /> Recruiter View
+            <Eye className="h-3.5 w-3.5" style={{ color: 'var(--sb-primary)' }} />
+            {loadingPreview ? 'Loading...' : 'Recruiter View'}
           </button>
           <button
             type="button"
-            onClick={() => window.print()}
+            onClick={handlePrintProfile}
             className="inline-flex items-center gap-1.5 rounded-full border border-slate-300 bg-white hover:bg-slate-50 px-3.5 py-2 text-xs font-semibold text-[#10243A]"
           >
             <Printer className="h-3.5 w-3.5" /> PDF
@@ -861,14 +916,14 @@ export function StudentProfilePage() {
                   Edit →
                 </Link>
               </div>
-              {!careerPrefs || careerPrefs.target_roles.length === 0 ? (
+              {!careerPrefs || (careerPrefs.target_roles ?? []).length === 0 ? (
                 <p className="text-xs text-slate-500">
                   Set target roles and preferred locations to tailor AI recommendations.
                 </p>
               ) : (
                 <div className="space-y-2.5 text-xs">
                   <div className="flex flex-wrap gap-1.5">
-                    {careerPrefs.target_roles.map((r) => (
+                    {(careerPrefs.target_roles ?? []).map((r) => (
                       <span
                         key={r}
                         className="rounded-full bg-[#10243A] text-white px-2.5 py-1 text-[11px] font-medium"
@@ -882,8 +937,8 @@ export function StudentProfilePage() {
                       <Briefcase className="h-3.5 w-3.5 text-[#176B87]" />
                       {careerPrefs.work_preference}
                     </span>
-                    {careerPrefs.preferred_locations.length > 0 && (
-                      <span>· {careerPrefs.preferred_locations.join(', ')}</span>
+                    {(careerPrefs.preferred_locations ?? []).length > 0 && (
+                      <span>· {(careerPrefs.preferred_locations ?? []).join(', ')}</span>
                     )}
                   </div>
                 </div>
@@ -1387,7 +1442,12 @@ export function StudentProfilePage() {
               <input
                 type="number"
                 value={form.graduation_year}
-                onChange={(e) => setForm({ ...form, graduation_year: Number(e.target.value) })}
+                onChange={(e) =>
+                  setForm({
+                    ...form,
+                    graduation_year: e.target.value === '' ? '' : Number(e.target.value),
+                  })
+                }
                 className="w-full rounded-xl border border-slate-300 px-3 py-2 text-sm"
               />
             </div>
@@ -1396,7 +1456,12 @@ export function StudentProfilePage() {
               <input
                 type="number"
                 value={form.current_semester}
-                onChange={(e) => setForm({ ...form, current_semester: Number(e.target.value) })}
+                onChange={(e) =>
+                  setForm({
+                    ...form,
+                    current_semester: e.target.value === '' ? '' : Number(e.target.value),
+                  })
+                }
                 className="w-full rounded-xl border border-slate-300 px-3 py-2 text-sm"
               />
             </div>
@@ -1460,10 +1525,11 @@ export function StudentProfilePage() {
 
           <button
             type="submit"
-            className="w-full rounded-full py-2.5 text-sm font-semibold text-white"
+            disabled={savingProfile}
+            className="w-full rounded-full py-2.5 text-sm font-semibold text-white disabled:opacity-60"
             style={{ backgroundColor: 'var(--sb-primary)' }}
           >
-            Save Profile Changes
+            {savingProfile ? 'Saving Changes...' : 'Save Profile Changes'}
           </button>
         </form>
       </SlideDrawer>

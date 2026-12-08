@@ -27,8 +27,21 @@ export async function apiRequest<T>(path: string, init: RequestInit = {}): Promi
     let message = `Request failed (${res.status})`;
     let code: string | undefined;
     try {
-      const data = (await res.json()) as { error?: string | { formErrors?: string[] }; code?: string };
-      if (typeof data.error === 'string') message = data.error;
+      const data = (await res.json()) as {
+        error?: string | { formErrors?: string[]; fieldErrors?: Record<string, string[]> };
+        code?: string;
+      };
+      if (typeof data.error === 'string') {
+        message = data.error;
+      } else if (data.error && typeof data.error === 'object') {
+        const parts = [
+          ...(data.error.formErrors ?? []),
+          ...Object.entries(data.error.fieldErrors ?? {}).map(
+            ([k, v]) => `${k}: ${(v ?? []).join(', ')}`,
+          ),
+        ].filter(Boolean);
+        if (parts.length > 0) message = parts.join(' | ');
+      }
       code = data.code;
     } catch {
       // ignore non-json error bodies

@@ -36,14 +36,20 @@ export function ProfilePreviewModal({
   const p = data.preview;
 
   return (
-    <div className="fixed inset-0 z-50 bg-slate-900/60 backdrop-blur-sm flex items-center justify-center p-4 no-print">
-      <div className="bg-white rounded-2xl max-w-3xl w-full max-h-[88vh] overflow-y-auto shadow-2xl border border-slate-200">
+    <div
+      className="fixed inset-0 z-50 bg-slate-900/60 backdrop-blur-sm flex items-center justify-center p-4 no-print"
+      onClick={onClose}
+    >
+      <div
+        className="bg-white rounded-2xl max-w-3xl w-full max-h-[88vh] overflow-y-auto shadow-2xl border border-slate-200"
+        onClick={(e) => e.stopPropagation()}
+      >
         <div className="sticky top-0 bg-[#12203A] text-white px-6 py-4 flex items-center justify-between z-10">
           <div className="flex items-center gap-2 text-sm font-semibold">
             <Eye className="h-4 w-4 text-[#1AA097]" />
             Recruiter View Preview ({data.visibilityMode.replace('_', ' ')})
           </div>
-          <button onClick={onClose} className="rounded-lg p-1 hover:bg-white/10">
+          <button type="button" onClick={onClose} className="rounded-lg p-1 hover:bg-white/10">
             <X className="h-5 w-5" />
           </button>
         </div>

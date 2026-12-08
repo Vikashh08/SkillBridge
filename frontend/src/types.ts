@@ -56,11 +56,15 @@ export interface JobPosting {
   opportunity_type: 'full_time' | 'internship' | 'sponsored_project' | 'research' | 'guest_lecture';
   location: string;
   work_mode: 'onsite' | 'hybrid' | 'remote';
-  duration?: string;
-  eligibility?: string;
+  duration?: string | null;
+  eligibility?: string | null;
   status: 'draft' | 'published' | 'closed' | 'archived';
-  deadline?: string;
+  deadline?: string | null;
+  created_at?: string;
   organization_name: string;
+  industry?: string | null;
+  soc_code?: string | null;
+  occupation_title?: string | null;
   applicant_count?: number;
   skills: Array<{
     skillId: string;
@@ -69,5 +73,6 @@ export interface JobPosting {
     requirementType: 'required' | 'preferred';
     importance: number;
     expectedProficiency: string;
+    sourcePhrase?: string | null;
   }>;
 }

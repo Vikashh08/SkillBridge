@@ -213,9 +213,14 @@ matchesRouter.get(
         opportunity_type: string;
         location: string;
         work_mode: string;
+        duration: string | null;
+        eligibility: string | null;
+        deadline: string | null;
         organization_name: string;
+        industry: string | null;
       }>(
-        `SELECT j.id, j.title, j.description, j.opportunity_type, j.location, j.work_mode, o.name AS organization_name
+        `SELECT j.id, j.title, j.description, j.opportunity_type, j.location, j.work_mode,
+                j.duration, j.eligibility, j.deadline, o.name AS organization_name, o.industry
          FROM jobs j JOIN organizations o ON o.id = j.organization_id
          WHERE j.status = 'published'`,
       ),
@@ -251,7 +256,17 @@ matchesRouter.get(
           matchScore: result.score,
           explanation: result.explanation,
           missingSkills: result.missing_required,
+          matchedSkills: result.matched_required,
           matchedCount: result.matched_required.length,
+          skills: js.rows.map((row) => ({
+            skillId: row.skill_id,
+            skillName: row.skill_name,
+            externalId: row.external_id,
+            requirementType: row.requirement_type,
+            importance: row.importance,
+            expectedProficiency: row.expected_proficiency,
+            sourcePhrase: row.source_phrase,
+          })),
         };
       }),
     );
@@ -285,6 +300,8 @@ matchesRouter.get(
             skill_id: string;
             skill_name: string;
             external_id: string;
+            skill_group: string;
+            skill_description: string;
             title: string;
             provider: string;
             url: string;
@@ -293,7 +310,9 @@ matchesRouter.get(
             estimated_hours: number | null;
             progress_status: 'not_started' | 'in_progress' | 'completed';
           }>(
-            `SELECT lr.id, lr.skill_id, s.name AS skill_name, s.external_id, lr.title, lr.provider, lr.url,
+            `SELECT lr.id, lr.skill_id, s.name AS skill_name, s.external_id,
+                    s.skill_group, s.description AS skill_description,
+                    lr.title, lr.provider, lr.url,
                     lr.resource_type, lr.difficulty, lr.estimated_hours,
                     COALESCE(slp.status, 'not_started') AS progress_status
              FROM learning_resources lr
@@ -307,6 +326,8 @@ matchesRouter.get(
             skill_id: string;
             skill_name: string;
             external_id: string;
+            skill_group: string;
+            skill_description: string;
             title: string;
             provider: string;
             url: string;
@@ -315,7 +336,9 @@ matchesRouter.get(
             estimated_hours: number | null;
             progress_status: 'not_started' | 'in_progress' | 'completed';
           }>(
-            `SELECT lr.id, lr.skill_id, s.name AS skill_name, s.external_id, lr.title, lr.provider, lr.url,
+            `SELECT lr.id, lr.skill_id, s.name AS skill_name, s.external_id,
+                    s.skill_group, s.description AS skill_description,
+                    lr.title, lr.provider, lr.url,
                     lr.resource_type, lr.difficulty, lr.estimated_hours,
                     COALESCE(slp.status, 'not_started') AS progress_status
              FROM learning_resources lr
@@ -325,15 +348,28 @@ matchesRouter.get(
             [studentId],
           );
 
+    const resourceMetaById = new Map(roadmapRes.rows.map((r) => [r.id, r]));
     const pathResult = await recommendLearningPathWithAI({
       studentGoals: profileRes.rows[0]?.career_goals ?? '',
       missingSkills: Array.from(missingDemandMap.values()),
       resources: roadmapRes.rows,
     });
 
+    const enrichedSteps = pathResult.steps.map((step) => {
+      const resMeta = resourceMetaById.get(step.id);
+      const demand = missingDemandMap.get(step.skill_id);
+      return {
+        ...step,
+        skill_group: resMeta?.skill_group ?? 'Core CS & Systems',
+        skill_description: resMeta?.skill_description ?? '',
+        target_roles: demand?.target_roles ?? [],
+        demand_count: demand?.demand_count ?? 0,
+      };
+    });
+
     res.json({
       recommendedJobs: rankedJobs,
-      learningRoadmap: pathResult.steps,
+      learningRoadmap: enrichedSteps,
       roadmapModelVersion: pathResult.model_version,
     });
   },

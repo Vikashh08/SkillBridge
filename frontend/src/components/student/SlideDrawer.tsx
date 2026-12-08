@@ -6,12 +6,14 @@ export function SlideDrawer({
   onClose,
   title,
   subtitle,
+  size = 'md',
   children,
 }: {
   open: boolean;
   onClose: () => void;
   title: string;
   subtitle?: string;
+  size?: 'md' | 'lg';
   children: React.ReactNode;
 }) {
   useEffect(() => {
@@ -28,7 +30,11 @@ export function SlideDrawer({
   return (
     <div className="fixed inset-0 z-50 flex justify-end bg-slate-900/50 backdrop-blur-xs no-print">
       <div className="fixed inset-0" onClick={onClose} />
-      <div className="relative z-10 w-full max-w-lg bg-white h-full shadow-2xl flex flex-col border-l border-slate-200 animate-in slide-in-from-right duration-150">
+      <div
+        className={`relative z-10 w-full ${
+          size === 'lg' ? 'max-w-2xl' : 'max-w-lg'
+        } bg-white h-full shadow-2xl flex flex-col border-l border-slate-200 animate-in slide-in-from-right duration-150`}
+      >
         <div className="px-6 py-5 border-b border-slate-200 flex items-start justify-between gap-4 bg-slate-50/70">
           <div>
             <h2 className="text-lg font-bold text-[#12203A]">{title}</h2>

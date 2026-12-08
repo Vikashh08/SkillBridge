@@ -5,7 +5,8 @@ export default {
   theme: {
     extend: {
       fontFamily: {
-        sans: ['Inter', '-apple-system', 'BlinkMacSystemFont', 'Segoe UI', 'Roboto', 'sans-serif'],
+        sans: ['Inter', '-apple-system', 'BlinkMacSystemFont', 'Segoe UI', 'sans-serif'],
+        display: ['"Plus Jakarta Sans"', 'Inter', 'sans-serif'],
       },
       colors: {
         navy: {
@@ -17,7 +18,7 @@ export default {
           primary: '#10243A',
           teal: '#176B87',
           accent: '#16A6A1',
-          surface: '#F2F5F8',
+          surface: '#F4F7FA',
         },
       },
     },

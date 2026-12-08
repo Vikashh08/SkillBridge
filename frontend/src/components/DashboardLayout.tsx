@@ -1,18 +1,22 @@
 import React, { useEffect, useMemo, useState } from 'react';
 import { Link, NavLink, useLocation, useNavigate } from 'react-router-dom';
 import {
+  Award,
+  BadgeCheck,
   BarChart3,
   Bell,
   BookOpen,
   Briefcase,
   ChevronDown,
   ChevronRight,
+  Compass,
+  FileText,
   FolderGit2,
   GraduationCap,
-  Home,
   Layers,
   LayoutDashboard,
   LogOut,
+  Map,
   Menu,
   Moon,
   Palette,
@@ -21,7 +25,8 @@ import {
   ShieldCheck,
   Sparkles,
   Sun,
-  User,
+  Target,
+  UserCheck,
   X,
 } from 'lucide-react';
 import { apiRequest } from '../api/client';
@@ -34,42 +39,29 @@ interface NavItem {
   label: string;
   to: string;
   icon: React.ReactNode;
+  section?: string;
   matchPrefixes?: string[];
 }
 
 const NAV_BY_ROLE: Record<UserRole, NavItem[]> = {
   student: [
-    { label: 'Home', to: '/student', icon: <Home className="h-4 w-4" /> },
+    { label: 'Overview', to: '/student', icon: <LayoutDashboard className="h-4 w-4" />, section: 'Core' },
+    { label: 'My Profile', to: '/student/profile', icon: <UserCheck className="h-4 w-4" /> },
+    { label: 'Academic Details', to: '/student/academics', icon: <GraduationCap className="h-4 w-4" /> },
+    { label: 'My Skills', to: '/student/skills', icon: <Sparkles className="h-4 w-4" />, section: 'Skills & Portfolio' },
+    { label: 'Skill Verification', to: '/student/verification', icon: <Award className="h-4 w-4" /> },
+    { label: 'Resume & AI Analysis', to: '/student/resumes', icon: <FileText className="h-4 w-4" /> },
+    { label: 'Projects Portfolio', to: '/student/projects', icon: <FolderGit2 className="h-4 w-4" /> },
     {
-      label: 'Profile',
-      to: '/student/profile',
-      icon: <User className="h-4 w-4" />,
-      matchPrefixes: ['/student/profile', '/student/academics', '/student/career-preferences'],
+      label: 'Certifications & Achievements',
+      to: '/student/certifications',
+      icon: <BadgeCheck className="h-4 w-4" />,
+      matchPrefixes: ['/student/certifications', '/student/achievements'],
     },
-    {
-      label: 'Skills',
-      to: '/student/skills',
-      icon: <Sparkles className="h-4 w-4" />,
-      matchPrefixes: ['/student/skills', '/student/verification'],
-    },
-    {
-      label: 'Portfolio',
-      to: '/student/projects',
-      icon: <FolderGit2 className="h-4 w-4" />,
-      matchPrefixes: [
-        '/student/resumes',
-        '/student/projects',
-        '/student/certifications',
-        '/student/achievements',
-        '/student/portfolio',
-      ],
-    },
-    {
-      label: 'Jobs & Growth',
-      to: '/student/jobs',
-      icon: <Briefcase className="h-4 w-4" />,
-      matchPrefixes: ['/student/jobs', '/student/skill-gap', '/student/roadmap'],
-    },
+    { label: 'Career Preferences', to: '/student/career-preferences', icon: <Target className="h-4 w-4" />, section: 'Career & Account' },
+    { label: 'Skill Gap Analysis', to: '/student/skill-gap', icon: <Compass className="h-4 w-4" /> },
+    { label: 'Job Opportunities', to: '/student/jobs', icon: <Briefcase className="h-4 w-4" /> },
+    { label: 'Learning Roadmap', to: '/student/roadmap', icon: <Map className="h-4 w-4" /> },
     {
       label: 'Settings',
       to: '/student/settings',
@@ -80,66 +72,51 @@ const NAV_BY_ROLE: Record<UserRole, NavItem[]> = {
   industry: [
     { label: 'Overview', to: '/industry', icon: <LayoutDashboard className="h-4 w-4" /> },
     { label: 'Jobs & Candidates', to: '/industry/jobs', icon: <Briefcase className="h-4 w-4" /> },
-    { label: 'Skill Directory', to: '/taxonomy', icon: <Layers className="h-4 w-4" /> },
+    { label: 'Skill Taxonomy', to: '/taxonomy', icon: <Layers className="h-4 w-4" /> },
     { label: 'Settings', to: '/settings/security', icon: <Settings className="h-4 w-4" /> },
   ],
   academician: [
-    { label: 'Curriculum', to: '/academician', icon: <BookOpen className="h-4 w-4" /> },
-    { label: 'Skill Directory', to: '/taxonomy', icon: <Layers className="h-4 w-4" /> },
+    { label: 'Curriculum Overview', to: '/academician', icon: <BookOpen className="h-4 w-4" /> },
+    { label: 'Skill Taxonomy', to: '/taxonomy', icon: <Layers className="h-4 w-4" /> },
     { label: 'Settings', to: '/settings/security', icon: <Settings className="h-4 w-4" /> },
   ],
   institution: [
-    { label: 'Analytics', to: '/institution', icon: <BarChart3 className="h-4 w-4" /> },
-    { label: 'Curriculum', to: '/academician', icon: <GraduationCap className="h-4 w-4" /> },
-    { label: 'Governance', to: '/institution/governance', icon: <ShieldCheck className="h-4 w-4" /> },
+    { label: 'Institution Analytics', to: '/institution', icon: <BarChart3 className="h-4 w-4" /> },
+    { label: 'Curriculum Heatmap', to: '/academician', icon: <GraduationCap className="h-4 w-4" /> },
+    { label: 'Access & Governance', to: '/institution/governance', icon: <ShieldCheck className="h-4 w-4" /> },
+    { label: 'Skill Taxonomy', to: '/taxonomy', icon: <Layers className="h-4 w-4" /> },
     { label: 'Settings', to: '/settings/security', icon: <Settings className="h-4 w-4" /> },
   ],
 };
 
-const QUICK_JUMP_ITEMS: Array<{ label: string; to: string }> = [
-  { label: 'Dashboard Overview', to: '/student' },
-  { label: 'My Profile', to: '/student/profile' },
-  { label: 'Academic Details', to: '/student/academics' },
-  { label: 'Career Preferences', to: '/student/career-preferences' },
-  { label: 'My Skills', to: '/student/skills' },
-  { label: 'Skill Verification', to: '/student/verification' },
-  { label: 'Resume & AI Analysis', to: '/student/resumes' },
-  { label: 'Projects Portfolio', to: '/student/projects' },
-  { label: 'Certifications & Achievements', to: '/student/certifications' },
-  { label: 'Job Opportunities', to: '/student/jobs' },
-  { label: 'Skill Gap Analysis', to: '/student/skill-gap' },
-  { label: 'Learning Roadmap', to: '/student/roadmap' },
-  { label: 'Student Settings', to: '/student/settings' },
-];
-
 const ROUTE_LABELS: Record<string, string> = {
-  student: 'Student',
-  profile: 'Profile',
-  academics: 'Academics',
-  skills: 'Skills',
-  resumes: 'Resumes',
-  projects: 'Projects',
-  certifications: 'Certificates',
-  achievements: 'Achievements',
-  'career-preferences': 'Career Goals',
-  verification: 'Verify Skills',
-  'skill-gap': 'Skill Gap',
-  jobs: 'Jobs',
-  roadmap: 'Learning Plan',
+  student: 'Student Portal',
+  profile: 'My Profile',
+  academics: 'Academic Details',
+  skills: 'My Skills',
+  resumes: 'Resume & AI Analysis',
+  projects: 'Projects Portfolio',
+  certifications: 'Certifications & Achievements',
+  achievements: 'Certifications & Achievements',
+  'career-preferences': 'Career Preferences',
+  verification: 'Skill Verification',
+  'skill-gap': 'Skill Gap Analysis',
+  jobs: 'Job Opportunities',
+  roadmap: 'Learning Roadmap',
   settings: 'Settings',
-  industry: 'Industry',
-  academician: 'Academician',
-  institution: 'Institution',
-  governance: 'Governance',
+  industry: 'Industry Portal',
+  academician: 'Academician Portal',
+  institution: 'Institution Portal',
+  governance: 'Access & Governance',
   notifications: 'Notifications',
-  taxonomy: 'Skill Directory',
-  security: 'Security',
+  taxonomy: 'Skill Taxonomy',
+  security: 'Security Settings',
 };
 
 const THEME_OPTIONS: Array<{ key: BrandTheme; label: string; swatch: string }> = [
-  { key: 'ocean', label: 'Ocean', swatch: '#0F7694' },
-  { key: 'indigo', label: 'Indigo', swatch: '#4F46E5' },
-  { key: 'emerald', label: 'Emerald', swatch: '#0D9488' },
+  { key: 'ocean', label: 'Ocean Navy', swatch: '#176B87' },
+  { key: 'indigo', label: 'Indigo Slate', swatch: '#4F46E5' },
+  { key: 'emerald', label: 'Emerald Mint', swatch: '#0D9488' },
 ];
 
 export function DashboardLayout({
@@ -205,9 +182,8 @@ export function DashboardLayout({
   const searchMatches = useMemo(() => {
     const q = quickSearch.trim().toLowerCase();
     if (!q) return [];
-    const pool = user?.activeRole === 'student' ? QUICK_JUMP_ITEMS : items;
-    return pool.filter((it) => it.label.toLowerCase().includes(q)).slice(0, 6);
-  }, [quickSearch, items, user?.activeRole]);
+    return items.filter((it) => it.label.toLowerCase().includes(q)).slice(0, 6);
+  }, [quickSearch, items]);
 
   const breadcrumbs = useMemo(() => {
     const parts = location.pathname.split('/').filter(Boolean);
@@ -232,7 +208,7 @@ export function DashboardLayout({
 
   const sidebarContent = (
     <div className="flex flex-col h-full">
-      <div className="px-5 py-6 flex items-center justify-between">
+      <div className="px-5 py-5 border-b border-white/10 flex items-center justify-between">
         <Link to="/" className="flex items-center gap-3">
           <div
             className="h-9 w-9 rounded-xl flex items-center justify-center font-bold text-white shadow-sm"
@@ -241,8 +217,10 @@ export function DashboardLayout({
             SB
           </div>
           <div>
-            <div className="font-bold text-base tracking-tight text-white">SkillBridge</div>
-            <div className="text-[11px] text-slate-400">Connect Skills</div>
+            <div className="font-display font-bold text-base tracking-tight text-white">SkillBridge</div>
+            <div className="text-[10px] font-semibold tracking-wide" style={{ color: 'var(--sb-accent)' }}>
+              Connect Skills. Build Careers.
+            </div>
           </div>
         </Link>
         <button
@@ -254,27 +232,33 @@ export function DashboardLayout({
         </button>
       </div>
 
-      <nav className="flex-1 px-3 py-2 space-y-1.5 overflow-y-auto">
+      <nav className="flex-1 px-3 py-3 space-y-0.5 overflow-y-auto">
         {items.map((item) => (
-          <NavLink
-            key={item.to}
-            to={item.to}
-            end={item.to === `/${user?.activeRole}`}
-            className={({ isActive }) => {
-              const active = isNavActive(item, isActive);
-              return `flex items-center gap-3 px-3.5 py-2.5 rounded-xl text-sm font-medium transition-all ${
-                active
-                  ? 'text-white shadow-sm'
-                  : 'text-slate-300 hover:bg-white/10 hover:text-white'
-              }`;
-            }}
-            style={({ isActive }) =>
-              isNavActive(item, isActive) ? { backgroundColor: 'var(--sb-primary)' } : undefined
-            }
-          >
-            {item.icon}
-            <span className="truncate">{item.label}</span>
-          </NavLink>
+          <React.Fragment key={item.to}>
+            {item.section && (
+              <div className="px-3 pt-3.5 pb-1 text-[10px] font-bold uppercase tracking-widest text-slate-400/80">
+                {item.section}
+              </div>
+            )}
+            <NavLink
+              to={item.to}
+              end={item.to === `/${user?.activeRole}`}
+              className={({ isActive }) => {
+                const active = isNavActive(item, isActive);
+                return `flex items-center gap-2.5 px-3 py-2 rounded-xl text-[13px] font-medium transition-all ${
+                  active ? 'text-white shadow-sm' : 'text-slate-300 hover:bg-white/10 hover:text-white'
+                }`;
+              }}
+              style={({ isActive }) =>
+                isNavActive(item, isActive)
+                  ? { backgroundColor: 'var(--sb-primary)' }
+                  : undefined
+              }
+            >
+              {item.icon}
+              <span className="truncate">{item.label}</span>
+            </NavLink>
+          </React.Fragment>
         ))}
       </nav>
 
@@ -289,13 +273,15 @@ export function DashboardLayout({
             </div>
             <div className="min-w-0">
               <div className="text-xs font-semibold text-white truncate">{user.fullName}</div>
-              <div className="text-[11px] text-slate-400 capitalize">{user.activeRole}</div>
+              <div className="text-[11px] capitalize" style={{ color: 'var(--sb-accent)' }}>
+                {user.activeRole}
+              </div>
             </div>
           </div>
         )}
         <button
           onClick={handleLogout}
-          className="w-full flex items-center justify-center gap-2 rounded-xl border border-white/15 px-3 py-2 text-xs font-medium text-slate-300 hover:bg-white/10 hover:text-white transition-colors"
+          className="w-full flex items-center justify-center gap-2 rounded-xl border border-white/15 px-3 py-2 text-xs font-medium text-slate-200 hover:bg-white/10 transition-colors"
         >
           <LogOut className="h-3.5 w-3.5" />
           Sign Out
@@ -308,7 +294,7 @@ export function DashboardLayout({
     <div className="min-h-screen flex" style={{ backgroundColor: 'var(--sb-surface)' }}>
       {/* Desktop Sidebar */}
       <aside
-        className="hidden lg:flex w-60 text-slate-100 flex-col shrink-0 sticky top-0 h-screen no-print"
+        className="hidden lg:flex w-64 text-slate-100 flex-col shrink-0 sticky top-0 h-screen no-print"
         style={{ backgroundColor: 'var(--sb-sidebar)' }}
       >
         {sidebarContent}
@@ -324,11 +310,11 @@ export function DashboardLayout({
         </div>
       )}
 
-      {/* Main Workspace */}
+      {/* Main Content */}
       <div className="flex-1 flex flex-col min-w-0">
-        {/* Minimal Clean Top Bar */}
+        {/* Top Navbar */}
         <div className="bg-white/90 backdrop-blur-md border-b border-slate-200/80 px-5 sm:px-8 h-16 flex items-center justify-between gap-4 sticky top-0 z-20 no-print">
-          <div className="flex items-center gap-3 flex-1 max-w-sm relative">
+          <div className="flex items-center gap-3 flex-1 max-w-md relative">
             <button
               type="button"
               onClick={() => setMobileOpen(true)}
@@ -342,8 +328,8 @@ export function DashboardLayout({
               <input
                 value={quickSearch}
                 onChange={(e) => setQuickSearch(e.target.value)}
-                placeholder="Jump to any section..."
-                className="w-full pl-9 pr-3 py-2 rounded-full border border-slate-200 bg-slate-50 text-xs focus:outline-none focus:ring-2 focus:ring-slate-300"
+                placeholder="Search sections (e.g. Skills, Resumes, Jobs, Settings)..."
+                className="w-full pl-9 pr-3 py-2 rounded-full border border-slate-200 bg-slate-50 text-xs focus:outline-none focus:ring-2 focus:ring-[#176B87]/25"
               />
               {searchMatches.length > 0 && (
                 <div className="absolute left-0 right-0 mt-1.5 bg-white border border-slate-200 rounded-2xl shadow-xl py-1.5 z-30">
@@ -355,9 +341,10 @@ export function DashboardLayout({
                         setQuickSearch('');
                         navigate(m.to);
                       }}
-                      className="w-full px-4 py-2 text-left text-xs font-medium text-[#10243A] hover:bg-slate-50"
+                      className="w-full px-4 py-2 text-left text-xs font-medium text-[#10243A] hover:bg-slate-50 flex items-center gap-2.5"
                     >
-                      {m.label}
+                      {m.icon}
+                      <span>{m.label}</span>
                     </button>
                   ))}
                 </div>
@@ -366,19 +353,19 @@ export function DashboardLayout({
           </div>
 
           <div className="flex items-center gap-2">
-            {/* Theme Palette Picker */}
+            {/* Theme Picker */}
             <div className="relative">
               <button
                 type="button"
                 onClick={() => setThemeMenuOpen((v) => !v)}
-                className="inline-flex items-center gap-1.5 rounded-full border border-slate-200 px-3 py-1.5 text-xs font-medium text-slate-600 hover:bg-slate-50 transition-colors"
-                title="Change color theme"
+                className="inline-flex items-center gap-1.5 rounded-full border border-slate-200 px-3 py-1.5 text-xs font-semibold text-slate-600 hover:bg-slate-50 transition-colors"
+                title="Switch Color Theme"
               >
-                <Palette className="h-3.5 w-3.5" />
+                <Palette className="h-3.5 w-3.5" style={{ color: 'var(--sb-primary)' }} />
                 <span className="hidden sm:inline capitalize">{brandTheme}</span>
               </button>
               {themeMenuOpen && (
-                <div className="absolute right-0 mt-2 w-40 bg-white border border-slate-200 rounded-2xl shadow-xl p-1.5 z-30 space-y-0.5">
+                <div className="absolute right-0 mt-2 w-44 bg-white border border-slate-200 rounded-2xl shadow-xl p-1.5 z-30 space-y-0.5">
                   {THEME_OPTIONS.map((t) => (
                     <button
                       key={t.key}
@@ -402,17 +389,15 @@ export function DashboardLayout({
               )}
             </div>
 
-            {/* Dark / Light Toggle */}
             <button
               type="button"
               onClick={() => setDarkMode((d) => !d)}
               className="p-2 rounded-full border border-slate-200 text-slate-600 hover:bg-slate-50 transition-colors"
-              title={darkMode ? 'Light mode' : 'Dark mode'}
+              title={darkMode ? 'Switch to Light Mode' : 'Switch to Dark Mode'}
             >
               {darkMode ? <Sun className="h-4 w-4 text-amber-400" /> : <Moon className="h-4 w-4" />}
             </button>
 
-            {/* Notifications */}
             <Link
               to="/notifications"
               className="relative p-2 rounded-full border border-slate-200 text-slate-600 hover:bg-slate-50 transition-colors"
@@ -429,7 +414,6 @@ export function DashboardLayout({
               )}
             </Link>
 
-            {/* Profile Dropdown */}
             {user && (
               <div className="relative">
                 <button
@@ -448,7 +432,7 @@ export function DashboardLayout({
                 </button>
 
                 {profileMenuOpen && (
-                  <div className="absolute right-0 mt-2 w-44 bg-white border border-slate-200 rounded-2xl shadow-xl py-1.5 z-30 text-xs">
+                  <div className="absolute right-0 mt-2 w-48 bg-white border border-slate-200 rounded-2xl shadow-xl py-1.5 z-30 text-xs">
                     {user.activeRole === 'student' && (
                       <Link to="/student/profile" className="block px-4 py-2 font-medium text-[#10243A] hover:bg-slate-50">
                         My Profile
@@ -458,7 +442,7 @@ export function DashboardLayout({
                       to={user.activeRole === 'student' ? '/student/settings' : '/settings/security'}
                       className="block px-4 py-2 font-medium text-[#10243A] hover:bg-slate-50"
                     >
-                      Settings
+                      Settings &amp; Security
                     </Link>
                     <button
                       onClick={() => void handleLogout()}
@@ -473,19 +457,21 @@ export function DashboardLayout({
           </div>
         </div>
 
-        {/* Spacious Header + Breadcrumbs */}
-        <div className="px-5 sm:px-8 pt-6 pb-2 max-w-5xl w-full mx-auto no-print">
-          <nav className="flex items-center gap-1.5 text-xs text-slate-400 mb-2" aria-label="Breadcrumb">
-            <Link to="/" className="hover:text-slate-600">
+        {/* Breadcrumb + Header */}
+        <div className="px-5 sm:px-8 pt-6 pb-2 max-w-6xl w-full mx-auto no-print">
+          <nav className="flex items-center gap-1.5 text-xs text-slate-500 mb-2" aria-label="Breadcrumb">
+            <Link to="/" className="hover:text-[#176B87]">
               Home
             </Link>
             {breadcrumbs.map((bc) => (
               <React.Fragment key={bc.to}>
-                <ChevronRight className="h-3.5 w-3.5" />
+                <ChevronRight className="h-3.5 w-3.5 text-slate-400" />
                 {bc.isLast ? (
-                  <span className="font-medium text-slate-600">{bc.label}</span>
+                  <span className="font-semibold" style={{ color: 'var(--sb-primary)' }}>
+                    {bc.label}
+                  </span>
                 ) : (
-                  <Link to={bc.to} className="hover:text-slate-600">
+                  <Link to={bc.to} className="hover:text-[#176B87]">
                     {bc.label}
                   </Link>
                 )}
@@ -495,14 +481,14 @@ export function DashboardLayout({
 
           <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-4">
             <div>
-              <h1 className="text-2xl font-bold text-[#10243A] tracking-tight">{title}</h1>
+              <h1 className="font-display text-2xl font-bold text-[#10243A] tracking-tight">{title}</h1>
               {subtitle && <p className="text-sm text-slate-500 mt-1">{subtitle}</p>}
             </div>
             {actions && <div className="flex flex-wrap items-center gap-2.5 shrink-0">{actions}</div>}
           </div>
         </div>
 
-        <main className="flex-1 px-5 sm:px-8 py-6 max-w-5xl w-full mx-auto">{children}</main>
+        <main className="flex-1 px-5 sm:px-8 py-5 max-w-6xl w-full mx-auto">{children}</main>
       </div>
     </div>
   );

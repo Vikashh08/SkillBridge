@@ -9,7 +9,6 @@ import {
   Check,
   CheckCircle2,
   Clock,
-  Compass,
   Copy,
   Edit3,
   ExternalLink,
@@ -25,7 +24,6 @@ import {
   MapPin,
   Phone,
   Printer,
-  Shield,
   ShieldCheck,
   Sparkles,
   UserCheck,
@@ -37,7 +35,6 @@ import {
   ProfilePreviewModal,
   type RecruiterPreviewData,
 } from '../../components/student/ProfilePreviewModal';
-import { ProficiencyBadge, VerificationTierBadge } from '../../components/student/SkillBadges';
 
 type PortfolioVisibility = 'private' | 'applied_recruiters' | 'recruiters';
 type ProfileTab = 'overview' | 'checklist' | 'privacy';
@@ -451,11 +448,18 @@ export function StudentProfilePage() {
       (a, b) => (rank[a.evidence_status] ?? 3) - (rank[b.evidence_status] ?? 3),
     );
   }, [skills]);
+  const groupedSkills = useMemo(() => {
+    const map = new Map<string, SkillPreview[]>();
+    for (const sk of sortedSkills) {
+      const grp = sk.skill_group?.trim() || 'Technical & Core';
+      const list = map.get(grp) ?? [];
+      list.push(sk);
+      map.set(grp, list);
+    }
+    return Array.from(map.entries());
+  }, [sortedSkills]);
 
   const completedChecklistCount = checklist.filter((c) => c.completed).length;
-  const ringRadius = 32;
-  const ringCirc = 2 * Math.PI * ringRadius;
-  const ringOffset = ringCirc - (Math.min(100, Math.max(0, completionPct)) / 100) * ringCirc;
 
   return (
     <DashboardLayout
@@ -521,134 +525,125 @@ export function StudentProfilePage() {
         </div>
       )}
 
-      {/* Hero Identity Card */}
-      <div className="sb-card overflow-hidden mb-6">
-        <div
-          className="h-24 relative"
-          style={{
-            background:
-              'linear-gradient(125deg, var(--sb-sidebar) 0%, var(--sb-primary) 55%, var(--sb-accent) 100%)',
-          }}
-        >
-          <div className="absolute top-3.5 right-5 flex items-center gap-2 no-print">
+      {/* Compact Top Control Bar (hidden on print) */}
+      <div className="bg-white rounded-2xl border border-slate-200/90 px-4 py-3 shadow-xs mb-6 flex flex-wrap items-center justify-between gap-3 no-print">
+        <div className="flex flex-wrap items-center gap-2">
+          {[
+            { id: 'overview' as const, label: 'CV / Resume View', icon: <UserCheck className="h-3.5 w-3.5" /> },
+            {
+              id: 'checklist' as const,
+              label: `Readiness (${completionPct}% · ${completedChecklistCount}/${checklist.length || 9})`,
+              icon: <CheckCircle2 className="h-3.5 w-3.5" />,
+            },
+            {
+              id: 'privacy' as const,
+              label: `Privacy & History (${history.length})`,
+              icon: <ShieldCheck className="h-3.5 w-3.5" />,
+            },
+          ].map((t) => (
             <button
+              key={t.id}
               type="button"
-              onClick={() => setActiveTab('privacy')}
-              className="inline-flex items-center gap-1.5 rounded-full bg-white/15 backdrop-blur-xs border border-white/25 px-3 py-1 text-[11px] font-semibold text-white hover:bg-white/25 transition-colors"
+              onClick={() => setActiveTab(t.id)}
+              className={`inline-flex items-center gap-1.5 rounded-full px-3.5 py-1.5 text-xs font-semibold transition-colors ${
+                activeTab === t.id
+                  ? 'bg-[#10243A] text-white shadow-xs'
+                  : 'bg-slate-100 text-slate-700 hover:bg-slate-200/70'
+              }`}
             >
-              {form.portfolio_visibility === 'private' ? (
-                <Lock className="h-3 w-3" />
-              ) : (
-                <Globe className="h-3 w-3" />
-              )}
-              {VISIBILITY_MODES.find((m) => m.id === form.portfolio_visibility)?.label ??
-                'Applied Recruiters'}
+              {t.icon}
+              {t.label}
             </button>
-          </div>
+          ))}
         </div>
 
-        <div className="px-6 pb-6">
-          {/* Avatar overlapping ONLY the cover bottom edge cleanly */}
-          <div className="flex items-end justify-between gap-4">
-            <div className="-mt-10 relative h-20 w-20 rounded-2xl border-4 border-white bg-[#10243A] text-white flex items-center justify-center text-xl font-bold overflow-hidden shadow-md shrink-0">
-              {form.avatar_url ? (
-                <img src={form.avatar_url} alt={form.full_name} className="h-full w-full object-cover" />
-              ) : (
-                form.full_name?.slice(0, 2).toUpperCase() || 'SB'
-              )}
-              <label
-                title="Upload profile photo (<100KB)"
-                className="absolute inset-0 bg-black/45 opacity-0 hover:opacity-100 flex items-center justify-center cursor-pointer transition-opacity no-print"
-              >
-                <Camera className="h-5 w-5 text-white" />
-                <input
-                  type="file"
-                  accept="image/*"
-                  className="hidden"
-                  onChange={(e) => handlePhotoFile(e.target.files?.[0] ?? null)}
-                />
-              </label>
-            </div>
-          </div>
+        <div className="flex flex-wrap items-center gap-2 text-xs">
+          <span className="inline-flex items-center gap-1 rounded-full bg-teal-50 border border-teal-200 px-2.5 py-1 font-semibold text-[#0F766E]">
+            <Sparkles className="h-3 w-3" /> {skills.length} Skills ({verifiedSkillCount} Verified)
+          </span>
+          <button
+            type="button"
+            onClick={() => setActiveTab('privacy')}
+            className="inline-flex items-center gap-1.5 rounded-full bg-slate-100 hover:bg-slate-200/70 px-3 py-1 font-semibold text-[#10243A]"
+          >
+            {form.portfolio_visibility === 'private' ? (
+              <Lock className="h-3 w-3 text-slate-500" />
+            ) : (
+              <Globe className="h-3 w-3 text-[#176B87]" />
+            )}
+            {VISIBILITY_MODES.find((m) => m.id === form.portfolio_visibility)?.label ??
+              'Applied Recruiters'}
+          </button>
+        </div>
+      </div>
 
-          {/* Clean 2-Column White Surface Content */}
-          <div className="mt-4 grid lg:grid-cols-12 gap-5 items-center">
-            <div className="lg:col-span-8 space-y-2.5 min-w-0">
-              <div className="flex flex-wrap items-center gap-2">
-                <h2 className="font-display text-2xl font-bold text-[#10243A] tracking-tight">
+      {/* Tab 1: Executive CV / Resume Sheet */}
+      {activeTab === 'overview' && (
+        <div className="max-w-4xl mx-auto bg-white rounded-2xl border border-slate-200 shadow-sm p-6 sm:p-10 print:shadow-none print:border-0 print:p-0">
+          {/* CV Header */}
+          <header className="border-b-2 border-[#10243A] pb-5 mb-6 flex flex-col sm:flex-row sm:items-start justify-between gap-5">
+            <div className="flex items-start gap-4 min-w-0">
+              <div className="relative h-16 w-16 rounded-xl border border-slate-200 bg-[#10243A] text-white flex items-center justify-center text-lg font-bold overflow-hidden shrink-0">
+                {form.avatar_url ? (
+                  <img src={form.avatar_url} alt={form.full_name} className="h-full w-full object-cover" />
+                ) : (
+                  form.full_name?.slice(0, 2).toUpperCase() || 'SB'
+                )}
+                <label
+                  title="Upload photo (<100KB)"
+                  className="absolute inset-0 bg-black/45 opacity-0 hover:opacity-100 flex items-center justify-center cursor-pointer transition-opacity no-print"
+                >
+                  <Camera className="h-4 w-4 text-white" />
+                  <input
+                    type="file"
+                    accept="image/*"
+                    className="hidden"
+                    onChange={(e) => handlePhotoFile(e.target.files?.[0] ?? null)}
+                  />
+                </label>
+              </div>
+
+              <div className="min-w-0 space-y-1">
+                <h2 className="font-display text-2xl sm:text-3xl font-extrabold text-[#10243A] tracking-tight">
                   {form.full_name || 'Student Name'}
                 </h2>
-                {form.graduation_year && (
-                  <span className="rounded-full bg-[#176B87]/10 text-[#176B87] px-2.5 py-0.5 text-xs font-semibold">
-                    Class of {form.graduation_year}
-                    {form.current_semester ? ` · Sem ${form.current_semester}` : ''}
-                  </span>
-                )}
-                {form.cgpa !== '' && (
-                  <span className="rounded-full bg-emerald-50 border border-emerald-200 text-emerald-700 px-2.5 py-0.5 text-xs font-semibold">
-                    CGPA {form.cgpa}
-                  </span>
-                )}
-              </div>
 
-              {form.headline ? (
-                <p className="text-sm text-slate-600 font-medium leading-relaxed">
-                  {form.headline}
-                </p>
-              ) : (
-                <button
-                  type="button"
-                  onClick={() => setEditDrawerOpen(true)}
-                  className="inline-flex items-center gap-1.5 text-xs font-semibold text-[#176B87] hover:underline no-print"
-                >
-                  <Edit3 className="h-3 w-3" /> Add a professional headline
-                </button>
-              )}
+                {form.headline ? (
+                  <p className="text-sm font-semibold text-[#176B87]">{form.headline}</p>
+                ) : (
+                  <button
+                    type="button"
+                    onClick={() => setEditDrawerOpen(true)}
+                    className="inline-flex items-center gap-1 text-xs font-semibold text-[#176B87] hover:underline no-print"
+                  >
+                    <Edit3 className="h-3 w-3" /> Add resume headline
+                  </button>
+                )}
 
-              <div className="flex flex-wrap items-center gap-x-4 gap-y-1.5 text-xs text-slate-500">
-                {(form.education || form.institution_name) && (
-                  <span className="inline-flex items-center gap-1.5">
-                    <GraduationCap className="h-3.5 w-3.5 text-[#176B87] shrink-0" />
-                    {[
-                      form.education,
-                      form.department &&
-                      !form.education?.toLowerCase().includes(form.department.toLowerCase())
-                        ? form.department
-                        : null,
-                      form.institution_name,
-                    ]
-                      .filter(Boolean)
-                      .join(' · ')}
-                  </span>
-                )}
-                {form.location && (
-                  <span className="inline-flex items-center gap-1">
-                    <MapPin className="h-3.5 w-3.5 text-slate-400 shrink-0" /> {form.location}
-                  </span>
-                )}
-                {form.email && (
-                  <span className="inline-flex items-center gap-1">
-                    <Mail className="h-3.5 w-3.5 text-slate-400 shrink-0" /> {form.email}
-                  </span>
-                )}
-                {form.phone && (
-                  <span className="inline-flex items-center gap-1">
-                    <Phone className="h-3.5 w-3.5 text-slate-400 shrink-0" /> {form.phone}
-                  </span>
-                )}
-              </div>
-
-              {(form.linkedin_url || form.github_url || form.portfolio_url) && (
-                <div className="flex flex-wrap items-center gap-2 pt-0.5 text-xs">
+                <div className="flex flex-wrap items-center gap-x-4 gap-y-1 text-xs text-slate-600 pt-1">
+                  {form.email && (
+                    <span className="inline-flex items-center gap-1">
+                      <Mail className="h-3.5 w-3.5 text-slate-400" /> {form.email}
+                    </span>
+                  )}
+                  {form.phone && (
+                    <span className="inline-flex items-center gap-1">
+                      <Phone className="h-3.5 w-3.5 text-slate-400" /> {form.phone}
+                    </span>
+                  )}
+                  {form.location && (
+                    <span className="inline-flex items-center gap-1">
+                      <MapPin className="h-3.5 w-3.5 text-slate-400" /> {form.location}
+                    </span>
+                  )}
                   {form.linkedin_url && (
                     <a
                       href={form.linkedin_url}
                       target="_blank"
                       rel="noreferrer"
-                      className="inline-flex items-center gap-1.5 rounded-full bg-slate-100 hover:bg-slate-200/70 px-3 py-1 font-semibold text-[#10243A]"
+                      className="inline-flex items-center gap-1 font-medium text-[#176B87] hover:underline"
                     >
-                      <Linkedin className="h-3.5 w-3.5 text-[#0A66C2]" /> LinkedIn
-                      <ExternalLink className="h-3 w-3 opacity-60" />
+                      <Linkedin className="h-3.5 w-3.5" /> LinkedIn
                     </a>
                   )}
                   {form.github_url && (
@@ -656,10 +651,9 @@ export function StudentProfilePage() {
                       href={form.github_url}
                       target="_blank"
                       rel="noreferrer"
-                      className="inline-flex items-center gap-1.5 rounded-full bg-slate-100 hover:bg-slate-200/70 px-3 py-1 font-semibold text-[#10243A]"
+                      className="inline-flex items-center gap-1 font-medium text-[#10243A] hover:underline"
                     >
                       <Github className="h-3.5 w-3.5" /> GitHub
-                      <ExternalLink className="h-3 w-3 opacity-60" />
                     </a>
                   )}
                   {form.portfolio_url && (
@@ -667,466 +661,366 @@ export function StudentProfilePage() {
                       href={form.portfolio_url}
                       target="_blank"
                       rel="noreferrer"
-                      className="inline-flex items-center gap-1.5 rounded-full bg-teal-50 hover:bg-teal-100/70 border border-teal-200 px-3 py-1 font-semibold text-[#0F766E]"
+                      className="inline-flex items-center gap-1 font-medium text-[#0F766E] hover:underline"
                     >
                       <Globe className="h-3.5 w-3.5" /> Portfolio
-                      <ExternalLink className="h-3 w-3 opacity-60" />
                     </a>
                   )}
                 </div>
-              )}
+              </div>
             </div>
 
-            {/* Clean Profile Strength Card inside right column */}
-            <div className="lg:col-span-4 flex lg:justify-end no-print">
+            <div className="sm:text-right shrink-0 text-xs text-slate-600 space-y-0.5">
+              {form.graduation_year && (
+                <div className="font-bold text-[#10243A]">
+                  Class of {form.graduation_year}
+                  {form.current_semester ? ` · Sem ${form.current_semester}` : ''}
+                </div>
+              )}
+              {form.cgpa !== '' && (
+                <div className="font-semibold text-[#16A6A1]">CGPA: {form.cgpa}</div>
+              )}
+              {form.institution_name && (
+                <div className="text-slate-500">{form.institution_name}</div>
+              )}
+            </div>
+          </header>
+
+          {/* Professional Summary */}
+          <section className="mb-6">
+            <div className="flex items-center justify-between border-b border-slate-200 pb-1 mb-2.5">
+              <h3 className="text-xs font-extrabold uppercase tracking-widest text-[#10243A]">
+                Professional Summary
+              </h3>
               <button
                 type="button"
-                onClick={() => setActiveTab('checklist')}
-                className="w-full lg:w-auto min-w-[240px] flex items-center gap-3.5 rounded-2xl border border-slate-200 bg-[#F2F5F8] hover:border-[#176B87]/50 hover:bg-slate-100/80 px-4 py-3 text-left transition-colors"
+                onClick={() => setEditDrawerOpen(true)}
+                className="text-[11px] font-semibold text-[#176B87] hover:underline no-print"
               >
-                <div className="relative h-14 w-14 flex items-center justify-center shrink-0">
-                  <svg className="h-14 w-14 -rotate-90" viewBox="0 0 80 80">
-                    <circle cx="40" cy="40" r={ringRadius} fill="none" stroke="#CBD5E1" strokeWidth="7" />
-                    <circle
-                      cx="40"
-                      cy="40"
-                      r={ringRadius}
-                      fill="none"
-                      stroke="#16A6A1"
-                      strokeWidth="7"
-                      strokeLinecap="round"
-                      strokeDasharray={ringCirc}
-                      strokeDashoffset={ringOffset}
-                    />
-                  </svg>
-                  <span className="absolute text-xs font-extrabold text-[#10243A]">
-                    {completionPct}%
-                  </span>
-                </div>
-                <div className="min-w-0">
-                  <div className="text-xs font-bold text-[#10243A]">Profile Strength</div>
-                  <div className="text-[11px] text-slate-600 mt-0.5">
-                    {completedChecklistCount}/{checklist.length || 9} milestones done
-                  </div>
-                  <div className="text-[11px] font-semibold text-[#176B87] mt-0.5 inline-flex items-center gap-0.5">
-                    View checklist <ArrowRight className="h-3 w-3" />
-                  </div>
-                </div>
+                Edit
               </button>
             </div>
-          </div>
-        </div>
-      </div>
+            <p className="text-sm text-slate-700 leading-relaxed">
+              {form.career_goals ||
+                'Driven student building verified technical capabilities, practical software projects, and domain depth ready for industry engineering teams.'}
+            </p>
+          </section>
 
-      {/* 4 Summary KPI Cards */}
-      <div className="grid grid-cols-2 lg:grid-cols-4 gap-4 mb-6">
-        <Link
-          to="/student/skills"
-          className="sb-card p-4 hover:border-[#176B87]/50 transition-colors flex items-center justify-between"
-        >
-          <div>
-            <div className="text-xs font-semibold text-slate-500">Confirmed Skills</div>
-            <div className="text-2xl font-bold text-[#10243A] mt-0.5">{skills.length}</div>
-            <div className="text-[11px] text-[#16A6A1] font-medium">
-              {verifiedSkillCount} quiz-verified
-            </div>
-          </div>
-          <Sparkles className="h-6 w-6 text-[#16A6A1]" />
-        </Link>
-
-        <Link
-          to="/student/projects"
-          className="sb-card p-4 hover:border-[#176B87]/50 transition-colors flex items-center justify-between"
-        >
-          <div>
-            <div className="text-xs font-semibold text-slate-500">Portfolio Projects</div>
-            <div className="text-2xl font-bold text-[#10243A] mt-0.5">{projects.length}</div>
-            <div className="text-[11px] text-slate-500 font-medium">Practical work</div>
-          </div>
-          <FolderGit2 className="h-6 w-6 text-[#176B87]" />
-        </Link>
-
-        <Link
-          to="/student/certifications"
-          className="sb-card p-4 hover:border-[#176B87]/50 transition-colors flex items-center justify-between"
-        >
-          <div>
-            <div className="text-xs font-semibold text-slate-500">Certs &amp; Awards</div>
-            <div className="text-2xl font-bold text-[#10243A] mt-0.5">
-              {certs.length + achievements.length}
-            </div>
-            <div className="text-[11px] text-slate-500 font-medium">
-              {certs.length} certs · {achievements.length} awards
-            </div>
-          </div>
-          <BadgeCheck className="h-6 w-6 text-emerald-600" />
-        </Link>
-
-        <button
-          type="button"
-          onClick={() => setActiveTab('privacy')}
-          className="sb-card p-4 text-left hover:border-[#176B87]/50 transition-colors flex items-center justify-between"
-        >
-          <div>
-            <div className="text-xs font-semibold text-slate-500">Recruiter Privacy</div>
-            <div className="text-sm font-bold text-[#10243A] mt-1">
-              {VISIBILITY_MODES.find((m) => m.id === form.portfolio_visibility)?.label ??
-                'Applied Recruiters'}
-            </div>
-            <div className="text-[11px] text-[#176B87] font-medium mt-0.5">
-              Configure visibility →
-            </div>
-          </div>
-          <Shield className="h-6 w-6 text-[#10243A]" />
-        </button>
-      </div>
-
-      {/* Sub-navigation Tabs */}
-      <div className="flex flex-wrap items-center gap-2 mb-6 no-print">
-        {[
-          { id: 'overview' as const, label: 'Overview & Showcase', icon: <UserCheck className="h-3.5 w-3.5" /> },
-          {
-            id: 'checklist' as const,
-            label: `Readiness Checklist (${completedChecklistCount}/${checklist.length || 9})`,
-            icon: <CheckCircle2 className="h-3.5 w-3.5" />,
-          },
-          {
-            id: 'privacy' as const,
-            label: `Privacy & Change History (${history.length})`,
-            icon: <ShieldCheck className="h-3.5 w-3.5" />,
-          },
-        ].map((t) => (
-          <button
-            key={t.id}
-            type="button"
-            onClick={() => setActiveTab(t.id)}
-            className={`inline-flex items-center gap-1.5 rounded-full px-4 py-2 text-xs font-semibold transition-colors ${
-              activeTab === t.id
-                ? 'bg-[#10243A] text-white shadow-xs'
-                : 'bg-white border border-slate-200 text-slate-600 hover:bg-slate-50'
-            }`}
-          >
-            {t.icon}
-            {t.label}
-          </button>
-        ))}
-      </div>
-
-      {/* Tab 1: Overview & Showcase */}
-      {activeTab === 'overview' && (
-        <div className="grid lg:grid-cols-12 gap-6">
-          {/* Left Column */}
-          <div className="lg:col-span-5 space-y-6">
-            <div className="sb-card p-6 space-y-3">
-              <div className="flex items-center justify-between">
-                <h3 className="font-display font-bold text-[#10243A]">About &amp; Career Vision</h3>
-                <button
-                  type="button"
-                  onClick={() => setEditDrawerOpen(true)}
-                  className="text-xs font-semibold hover:underline no-print"
-                  style={{ color: 'var(--sb-primary)' }}
-                >
-                  Edit
-                </button>
-              </div>
-              <p className="text-sm text-slate-600 leading-relaxed">
-                {form.career_goals ||
-                  'Share your technical interests, strengths, and the engineering or domain problems you want to solve.'}
-              </p>
-              {form.interests?.length > 0 && (
-                <div className="flex flex-wrap gap-1.5 pt-1">
-                  {form.interests.map((int) => (
-                    <span
-                      key={int}
-                      className="rounded-full bg-[#F2F5F8] border border-slate-200 px-2.5 py-0.5 text-xs font-medium text-[#10243A]"
-                    >
-                      {int}
-                    </span>
-                  ))}
+          {/* Two-Column Resume Body */}
+          <div className="grid md:grid-cols-12 gap-8">
+            {/* Main Column: Education, Projects, Certifications */}
+            <div className="md:col-span-8 space-y-6">
+              {/* Education */}
+              <section>
+                <div className="flex items-center justify-between border-b border-slate-200 pb-1 mb-3">
+                  <h3 className="text-xs font-extrabold uppercase tracking-widest text-[#10243A] flex items-center gap-1.5">
+                    <GraduationCap className="h-3.5 w-3.5 text-[#176B87]" /> Education
+                  </h3>
+                  <Link
+                    to="/student/academics"
+                    className="text-[11px] font-semibold text-[#176B87] hover:underline no-print"
+                  >
+                    Manage →
+                  </Link>
                 </div>
-              )}
-            </div>
 
-            {/* Academic Summary + Multiple Education Records */}
-            <div className="sb-card p-6 space-y-3">
-              <div className="flex items-center justify-between">
-                <h3 className="font-display font-bold text-[#10243A] flex items-center gap-2">
-                  <GraduationCap className="h-4 w-4" style={{ color: 'var(--sb-primary)' }} />
-                  Academic Background
-                </h3>
-                <Link
-                  to="/student/academics"
-                  className="text-xs font-semibold hover:underline no-print"
-                  style={{ color: 'var(--sb-primary)' }}
-                >
-                  Manage →
-                </Link>
-              </div>
+                <div className="space-y-3">
+                  <div className="flex items-start justify-between gap-3">
+                    <div>
+                      <div className="font-bold text-sm text-[#10243A]">
+                        {form.institution_name || 'University / Institution'}
+                      </div>
+                      <div className="text-xs text-slate-700 mt-0.5">
+                        {[
+                          form.education || 'Degree Not Set',
+                          form.department &&
+                          !form.education?.toLowerCase().includes(form.department.toLowerCase())
+                            ? form.department
+                            : null,
+                          form.program || null,
+                        ]
+                          .filter(Boolean)
+                          .join(' · ')}
+                      </div>
+                    </div>
+                    <div className="text-right text-xs shrink-0">
+                      <div className="font-semibold text-[#10243A]">
+                        {form.graduation_year ? `Expected ${form.graduation_year}` : ''}
+                      </div>
+                      {form.cgpa !== '' && (
+                        <div className="text-slate-500">CGPA: {form.cgpa}</div>
+                      )}
+                    </div>
+                  </div>
 
-              <div className="p-3.5 rounded-xl bg-[#F2F5F8] border border-slate-200/80 space-y-1">
-                <div className="text-sm font-bold text-[#10243A]">
-                  {form.education || 'Primary Degree Not Set'}
-                </div>
-                <div className="text-xs text-slate-600">
-                  {form.institution_name || 'University'}
-                  {form.department ? ` · ${form.department}` : ''}
-                  {form.program ? ` (${form.program})` : ''}
-                </div>
-                <div className="text-xs text-slate-500">
-                  Class of {form.graduation_year || '—'} · Sem {form.current_semester || '—'} · CGPA:{' '}
-                  {form.cgpa !== '' ? form.cgpa : '—'}
-                </div>
-              </div>
-
-              {educationRecords.length > 0 && (
-                <div className="space-y-2 pt-1">
                   {educationRecords.map((rec) => (
                     <div
                       key={rec.id}
-                      className="p-3 rounded-xl border border-slate-200 bg-white flex items-start justify-between gap-2 text-xs"
+                      className="flex items-start justify-between gap-3 pt-2 border-t border-slate-100 text-xs"
                     >
                       <div>
-                        <div className="font-semibold text-[#10243A]">
-                          {rec.degree}
-                          {rec.branch ? ` — ${rec.branch}` : ''}
-                        </div>
-                        <div className="text-slate-500">
-                          {rec.institution_name}
-                          {rec.graduation_year ? ` · ${rec.graduation_year}` : ''}
-                          {rec.cgpa ? ` · CGPA ${rec.cgpa}` : ''}
-                        </div>
-                      </div>
-                      {rec.verification_status === 'verified' && (
-                        <span className="rounded-full bg-emerald-50 text-emerald-700 border border-emerald-200 px-2 py-0.5 text-[10px] font-semibold">
-                          Verified
-                        </span>
-                      )}
-                    </div>
-                  ))}
-                </div>
-              )}
-            </div>
-
-            {/* Target Career Preferences Card */}
-            <div className="sb-card p-6 space-y-3">
-              <div className="flex items-center justify-between">
-                <h3 className="font-display font-bold text-[#10243A] flex items-center gap-2">
-                  <Compass className="h-4 w-4 text-[#16A6A1]" />
-                  Target Roles &amp; Preferences
-                </h3>
-                <Link
-                  to="/student/career-preferences"
-                  className="text-xs font-semibold hover:underline no-print"
-                  style={{ color: 'var(--sb-primary)' }}
-                >
-                  Edit Goals →
-                </Link>
-              </div>
-              {!careerPrefs || careerPrefs.target_roles.length === 0 ? (
-                <p className="text-xs text-slate-500">
-                  Add target roles and preferred work modes to tailor recommendations.
-                </p>
-              ) : (
-                <div className="space-y-2.5 text-xs">
-                  <div className="flex flex-wrap gap-1.5">
-                    {careerPrefs.target_roles.map((r) => (
-                      <span
-                        key={r}
-                        className="rounded-full bg-[#10243A] text-white px-2.5 py-0.5 font-medium"
-                      >
-                        {r}
-                      </span>
-                    ))}
-                  </div>
-                  <div className="text-slate-600 flex flex-wrap items-center gap-2">
-                    <span className="inline-flex items-center gap-1 capitalize">
-                      <Briefcase className="h-3.5 w-3.5 text-[#176B87]" />
-                      {careerPrefs.work_preference}
-                    </span>
-                    {careerPrefs.preferred_locations.length > 0 && (
-                      <span>· {careerPrefs.preferred_locations.join(', ')}</span>
-                    )}
-                  </div>
-                </div>
-              )}
-            </div>
-          </div>
-
-          {/* Right Column */}
-          <div className="lg:col-span-7 space-y-6">
-            {/* Verified & Top Skills */}
-            <div className="sb-card p-6 space-y-3">
-              <div className="flex items-center justify-between">
-                <h3 className="font-display font-bold text-[#10243A] flex items-center gap-2">
-                  <Sparkles className="h-4 w-4" style={{ color: 'var(--sb-accent)' }} />
-                  Verified &amp; Confirmed Skills ({skills.length})
-                </h3>
-                <div className="flex items-center gap-3 text-xs font-semibold no-print">
-                  <Link to="/student/verification" className="text-[#16A6A1] hover:underline">
-                    Verify Quiz
-                  </Link>
-                  <Link
-                    to="/student/skills"
-                    className="hover:underline"
-                    style={{ color: 'var(--sb-primary)' }}
-                  >
-                    Manage Skills →
-                  </Link>
-                </div>
-              </div>
-              {sortedSkills.length === 0 ? (
-                <p className="text-sm text-slate-500">Add skills to display your capabilities here.</p>
-              ) : (
-                <div className="grid sm:grid-cols-2 gap-2.5">
-                  {sortedSkills.slice(0, 12).map((s) => (
-                    <div
-                      key={s.id}
-                      className="p-3 rounded-xl bg-slate-50 border border-slate-200/80 flex items-center justify-between gap-2 text-xs"
-                    >
-                      <div className="min-w-0">
-                        <div className="font-bold text-[#10243A] truncate">{s.skill_name}</div>
-                        {s.skill_group && (
-                          <div className="text-[11px] text-slate-500 truncate">{s.skill_group}</div>
-                        )}
-                      </div>
-                      <div className="flex items-center gap-1.5 shrink-0">
-                        <ProficiencyBadge level={s.proficiency} />
-                        <VerificationTierBadge tier={s.evidence_status} />
-                      </div>
-                    </div>
-                  ))}
-                </div>
-              )}
-            </div>
-
-            {/* Featured Projects */}
-            <div className="sb-card p-6 space-y-3">
-              <div className="flex items-center justify-between">
-                <h3 className="font-display font-bold text-[#10243A] flex items-center gap-2">
-                  <FolderGit2 className="h-4 w-4" style={{ color: 'var(--sb-primary)' }} />
-                  Project Portfolio ({projects.length})
-                </h3>
-                <Link
-                  to="/student/projects"
-                  className="text-xs font-semibold hover:underline no-print"
-                  style={{ color: 'var(--sb-primary)' }}
-                >
-                  Open Portfolio →
-                </Link>
-              </div>
-              {projects.length === 0 ? (
-                <p className="text-sm text-slate-500">No projects showcased yet.</p>
-              ) : (
-                <div className="grid sm:grid-cols-2 gap-3">
-                  {projects.slice(0, 4).map((p) => (
-                    <div
-                      key={p.id}
-                      className="p-4 rounded-xl bg-slate-50 border border-slate-200/80 flex flex-col justify-between gap-2.5"
-                    >
-                      <div>
-                        <div className="flex items-start justify-between gap-2">
-                          <div className="font-bold text-sm text-[#10243A]">{p.title}</div>
-                          {p.verification_status === 'faculty_verified' && (
-                            <span className="rounded-full bg-emerald-50 border border-emerald-200 px-2 py-0.5 text-[10px] font-semibold text-emerald-700 shrink-0">
+                        <div className="font-bold text-[#10243A] flex items-center gap-1.5">
+                          <span>{rec.institution_name}</span>
+                          {rec.verification_status === 'verified' && (
+                            <span className="text-[10px] font-semibold text-emerald-700 bg-emerald-50 border border-emerald-200 rounded px-1.5 py-0.2">
                               Verified
                             </span>
                           )}
                         </div>
-                        <div className="text-[11px] font-semibold mt-0.5 capitalize" style={{ color: 'var(--sb-primary)' }}>
-                          {p.category.replace('_', ' ')}
+                        <div className="text-slate-600">
+                          {rec.degree}
+                          {rec.branch ? ` · ${rec.branch}` : ''}
                         </div>
-                        <p className="text-xs text-slate-600 mt-1.5 line-clamp-2">{p.description}</p>
                       </div>
-                      {(p.github_url || p.live_url) && (
-                        <div className="flex items-center gap-3 text-[11px] font-semibold pt-1 border-t border-slate-200/70">
-                          {p.github_url && (
-                            <a
-                              href={p.github_url}
-                              target="_blank"
-                              rel="noreferrer"
-                              className="inline-flex items-center gap-1 text-[#10243A] hover:underline"
-                            >
-                              <Github className="h-3 w-3" /> Code
-                            </a>
-                          )}
-                          {p.live_url && (
-                            <a
-                              href={p.live_url}
-                              target="_blank"
-                              rel="noreferrer"
-                              className="inline-flex items-center gap-1 text-[#176B87] hover:underline"
-                            >
-                              <ExternalLink className="h-3 w-3" /> Live Demo
-                            </a>
-                          )}
-                        </div>
-                      )}
+                      <div className="text-right text-slate-500 shrink-0">
+                        {rec.graduation_year || ''}
+                        {rec.cgpa ? ` · ${rec.cgpa}` : ''}
+                      </div>
                     </div>
                   ))}
                 </div>
-              )}
+              </section>
+
+              {/* Projects */}
+              <section>
+                <div className="flex items-center justify-between border-b border-slate-200 pb-1 mb-3">
+                  <h3 className="text-xs font-extrabold uppercase tracking-widest text-[#10243A] flex items-center gap-1.5">
+                    <FolderGit2 className="h-3.5 w-3.5 text-[#176B87]" /> Projects &amp; Practical Work
+                  </h3>
+                  <Link
+                    to="/student/projects"
+                    className="text-[11px] font-semibold text-[#176B87] hover:underline no-print"
+                  >
+                    Manage →
+                  </Link>
+                </div>
+
+                {projects.length === 0 ? (
+                  <p className="text-xs text-slate-500">No portfolio projects added yet.</p>
+                ) : (
+                  <div className="space-y-4">
+                    {projects.slice(0, 5).map((p) => (
+                      <div key={p.id} className="space-y-1">
+                        <div className="flex flex-wrap items-baseline justify-between gap-2">
+                          <div className="flex items-center gap-2">
+                            <span className="font-bold text-sm text-[#10243A]">{p.title}</span>
+                            <span className="text-[11px] font-medium text-slate-500 capitalize">
+                              ({p.category.replace('_', ' ')})
+                            </span>
+                            {p.verification_status === 'faculty_verified' && (
+                              <span className="rounded bg-emerald-50 border border-emerald-200 px-1.5 py-0.2 text-[10px] font-semibold text-emerald-700">
+                                Verified
+                              </span>
+                            )}
+                          </div>
+                          <div className="flex items-center gap-2.5 text-[11px] font-semibold">
+                            {p.github_url && (
+                              <a
+                                href={p.github_url}
+                                target="_blank"
+                                rel="noreferrer"
+                                className="text-[#10243A] hover:underline inline-flex items-center gap-0.5"
+                              >
+                                GitHub <ExternalLink className="h-2.5 w-2.5" />
+                              </a>
+                            )}
+                            {p.live_url && (
+                              <a
+                                href={p.live_url}
+                                target="_blank"
+                                rel="noreferrer"
+                                className="text-[#176B87] hover:underline inline-flex items-center gap-0.5"
+                              >
+                                Demo <ExternalLink className="h-2.5 w-2.5" />
+                              </a>
+                            )}
+                          </div>
+                        </div>
+                        <p className="text-xs text-slate-600 leading-relaxed pl-2 border-l-2 border-slate-200">
+                          {p.description}
+                        </p>
+                      </div>
+                    ))}
+                  </div>
+                )}
+              </section>
+
+              {/* Certifications & Achievements */}
+              <section>
+                <div className="flex items-center justify-between border-b border-slate-200 pb-1 mb-3">
+                  <h3 className="text-xs font-extrabold uppercase tracking-widest text-[#10243A] flex items-center gap-1.5">
+                    <BadgeCheck className="h-3.5 w-3.5 text-[#16A6A1]" /> Certifications &amp; Honors
+                  </h3>
+                  <Link
+                    to="/student/certifications"
+                    className="text-[11px] font-semibold text-[#176B87] hover:underline no-print"
+                  >
+                    Manage →
+                  </Link>
+                </div>
+
+                {certs.length === 0 && achievements.length === 0 ? (
+                  <p className="text-xs text-slate-500">No certificates or honors added yet.</p>
+                ) : (
+                  <ul className="space-y-2 text-xs">
+                    {certs.map((c) => (
+                      <li key={c.id} className="flex items-center justify-between gap-2">
+                        <div>
+                          <span className="font-bold text-[#10243A]">{c.title}</span>
+                          <span className="text-slate-500"> — {c.issuing_organization}</span>
+                        </div>
+                        {c.credential_url && (
+                          <a
+                            href={c.credential_url}
+                            target="_blank"
+                            rel="noreferrer"
+                            className="text-[#176B87] font-semibold hover:underline shrink-0 inline-flex items-center gap-0.5"
+                          >
+                            Credential <ExternalLink className="h-2.5 w-2.5" />
+                          </a>
+                        )}
+                      </li>
+                    ))}
+                    {achievements.map((a) => (
+                      <li key={a.id} className="flex items-center justify-between gap-2">
+                        <div className="flex items-center gap-1.5">
+                          <Award className="h-3.5 w-3.5 text-[#16A6A1] shrink-0" />
+                          <span className="font-bold text-[#10243A]">{a.title}</span>
+                          <span className="text-slate-500 capitalize">
+                            ({a.category}
+                            {a.organizer ? ` · ${a.organizer}` : ''})
+                          </span>
+                        </div>
+                      </li>
+                    ))}
+                  </ul>
+                )}
+              </section>
             </div>
 
-            {/* Certifications & Achievements Showcase */}
-            <div className="sb-card p-6 space-y-3">
-              <div className="flex items-center justify-between">
-                <h3 className="font-display font-bold text-[#10243A] flex items-center gap-2">
-                  <BadgeCheck className="h-4 w-4" style={{ color: 'var(--sb-accent)' }} />
-                  Certifications &amp; Achievements ({certs.length + achievements.length})
-                </h3>
-                <Link
-                  to="/student/certifications"
-                  className="text-xs font-semibold hover:underline no-print"
-                  style={{ color: 'var(--sb-primary)' }}
-                >
-                  View All →
-                </Link>
-              </div>
-              {certs.length === 0 && achievements.length === 0 ? (
-                <p className="text-xs text-slate-500">No certificates or achievements added yet.</p>
-              ) : (
-                <div className="grid sm:grid-cols-2 gap-2.5 text-xs">
-                  {certs.slice(0, 4).map((c) => (
-                    <div
-                      key={c.id}
-                      className="p-3 rounded-xl bg-slate-50 border border-slate-200/80 flex items-start justify-between gap-2"
-                    >
-                      <div>
-                        <div className="font-semibold text-[#10243A]">{c.title}</div>
-                        <div className="text-slate-500 mt-0.5">{c.issuing_organization}</div>
-                      </div>
-                      {c.credential_url && (
-                        <a
-                          href={c.credential_url}
-                          target="_blank"
-                          rel="noreferrer"
-                          className="text-[#176B87] hover:underline shrink-0"
-                        >
-                          <ExternalLink className="h-3.5 w-3.5" />
-                        </a>
-                      )}
-                    </div>
-                  ))}
-                  {achievements.slice(0, 2).map((a) => (
-                    <div
-                      key={a.id}
-                      className="p-3 rounded-xl bg-slate-50 border border-slate-200/80 flex items-start justify-between gap-2"
-                    >
-                      <div>
-                        <div className="font-semibold text-[#10243A] flex items-center gap-1.5">
-                          <Award className="h-3.5 w-3.5 text-[#16A6A1] shrink-0" />
-                          <span>{a.title}</span>
-                        </div>
-                        <div className="text-slate-500 capitalize mt-0.5">
-                          {a.category}
-                          {a.organizer ? ` · ${a.organizer}` : ''}
-                        </div>
-                      </div>
-                    </div>
-                  ))}
+            {/* Right Sidebar Column: Categorized Skills, Targets, Interests */}
+            <aside className="md:col-span-4 md:border-l md:border-slate-200 md:pl-6 space-y-6">
+              {/* Skills by Category */}
+              <section>
+                <div className="flex items-center justify-between border-b border-slate-200 pb-1 mb-3">
+                  <h3 className="text-xs font-extrabold uppercase tracking-widest text-[#10243A]">
+                    Skills
+                  </h3>
+                  <Link
+                    to="/student/skills"
+                    className="text-[11px] font-semibold text-[#176B87] hover:underline no-print"
+                  >
+                    Edit →
+                  </Link>
                 </div>
+
+                {groupedSkills.length === 0 ? (
+                  <p className="text-xs text-slate-500">No skills added yet.</p>
+                ) : (
+                  <div className="space-y-3">
+                    {groupedSkills.map(([groupName, groupItems]) => (
+                      <div key={groupName}>
+                        <div className="text-[11px] font-bold text-[#176B87] mb-1">
+                          {groupName}
+                        </div>
+                        <div className="flex flex-wrap gap-1.5">
+                          {groupItems.map((s) => (
+                            <span
+                              key={s.id}
+                              className={`inline-flex items-center gap-1 rounded-md px-2 py-0.5 text-[11px] font-medium border ${
+                                s.evidence_status === 'verified'
+                                  ? 'bg-teal-50/80 text-[#0F766E] border-teal-200'
+                                  : 'bg-slate-50 text-slate-700 border-slate-200'
+                              }`}
+                            >
+                              {s.skill_name}
+                              {s.evidence_status === 'verified' && (
+                                <CheckCircle2 className="h-2.5 w-2.5 text-[#16A6A1]" />
+                              )}
+                            </span>
+                          ))}
+                        </div>
+                      </div>
+                    ))}
+                  </div>
+                )}
+              </section>
+
+              {/* Career Targets */}
+              <section>
+                <div className="flex items-center justify-between border-b border-slate-200 pb-1 mb-2.5">
+                  <h3 className="text-xs font-extrabold uppercase tracking-widest text-[#10243A]">
+                    Target Roles
+                  </h3>
+                  <Link
+                    to="/student/career-preferences"
+                    className="text-[11px] font-semibold text-[#176B87] hover:underline no-print"
+                  >
+                    Edit →
+                  </Link>
+                </div>
+                {!careerPrefs || careerPrefs.target_roles.length === 0 ? (
+                  <p className="text-xs text-slate-500">Add target roles in Career Preferences.</p>
+                ) : (
+                  <div className="space-y-2 text-xs">
+                    <div className="flex flex-wrap gap-1.5">
+                      {careerPrefs.target_roles.map((r) => (
+                        <span
+                          key={r}
+                          className="rounded-md bg-[#10243A] text-white px-2 py-0.5 text-[11px] font-medium"
+                        >
+                          {r}
+                        </span>
+                      ))}
+                    </div>
+                    <div className="text-slate-500 capitalize flex items-center gap-1">
+                      <Briefcase className="h-3 w-3" /> {careerPrefs.work_preference}
+                      {careerPrefs.preferred_locations.length > 0
+                        ? ` · ${careerPrefs.preferred_locations.join(', ')}`
+                        : ''}
+                    </div>
+                  </div>
+                )}
+              </section>
+
+              {/* Interests */}
+              {form.interests?.length > 0 && (
+                <section>
+                  <div className="border-b border-slate-200 pb-1 mb-2.5">
+                    <h3 className="text-xs font-extrabold uppercase tracking-widest text-[#10243A]">
+                      Interests
+                    </h3>
+                  </div>
+                  <div className="flex flex-wrap gap-1.5">
+                    {form.interests.map((int) => (
+                      <span
+                        key={int}
+                        className="rounded-md bg-slate-100 px-2 py-0.5 text-[11px] font-medium text-slate-700"
+                      >
+                        {int}
+                      </span>
+                    ))}
+                  </div>
+                </section>
               )}
-            </div>
+
+              {/* Quick Readiness Footer Link inside CV Sidebar (non-print) */}
+              <div className="pt-2 border-t border-slate-100 no-print">
+                <button
+                  type="button"
+                  onClick={() => setActiveTab('checklist')}
+                  className="w-full rounded-xl bg-[#F2F5F8] hover:bg-slate-200/70 px-3 py-2.5 text-left text-xs transition-colors flex items-center justify-between"
+                >
+                  <div>
+                    <div className="font-bold text-[#10243A]">Resume Readiness</div>
+                    <div className="text-[11px] text-slate-500">
+                      {completionPct}% ({completedChecklistCount}/{checklist.length || 9} done)
+                    </div>
+                  </div>
+                  <ArrowRight className="h-3.5 w-3.5 text-[#176B87]" />
+                </button>
+              </div>
+            </aside>
           </div>
         </div>
       )}

@@ -24,7 +24,6 @@ import {
 import { apiRequest } from '../../api/client';
 import { DashboardLayout } from '../../components/DashboardLayout';
 import { SlideDrawer } from '../../components/student/SlideDrawer';
-import { StudentHubTabs } from '../../components/student/StudentHubTabs';
 import {
   PROFICIENCY_META,
   ProficiencyBadge,
@@ -192,7 +191,7 @@ export function StudentSkillsPage() {
 
   return (
     <DashboardLayout
-      title="Skills"
+      title="My Skills"
       subtitle="Add your technical and soft skills, review AI suggestions, and back them with proof."
       actions={
         <button
@@ -201,14 +200,13 @@ export function StudentSkillsPage() {
             setSuggestions([]);
             setDrawerOpen(true);
           }}
-          className="inline-flex items-center gap-2 rounded-full px-4 py-2 text-xs font-semibold text-white"
+          className="inline-flex items-center gap-2 rounded-full px-4 py-2 text-xs font-semibold text-white shadow-sm"
           style={{ backgroundColor: 'var(--sb-primary)' }}
         >
           <Plus className="h-4 w-4" /> Add Skill
         </button>
       }
     >
-      <StudentHubTabs hub="skills" />
 
       {/* Pending Resume Suggestions Banner */}
       {extractions.length > 0 && (

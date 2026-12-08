@@ -4,7 +4,6 @@ import { ArrowRight, CheckCircle2, Compass, Edit3, Layers, Map, Target } from 'l
 import { apiRequest } from '../../api/client';
 import { DashboardLayout } from '../../components/DashboardLayout';
 import { SlideDrawer } from '../../components/student/SlideDrawer';
-import { StudentHubTabs } from '../../components/student/StudentHubTabs';
 
 interface OccupationRecommendation {
   id: string;
@@ -100,20 +99,19 @@ export function CareerPreferencesPage() {
 
   return (
     <DashboardLayout
-      title="Profile"
+      title="Career Preferences"
       subtitle="Set your target roles, preferred locations, and compare career paths."
       actions={
         <button
           type="button"
           onClick={() => setDrawerOpen(true)}
-          className="inline-flex items-center gap-2 rounded-full px-4 py-2 text-xs font-semibold text-white"
+          className="inline-flex items-center gap-2 rounded-full px-4 py-2 text-xs font-semibold text-white shadow-sm"
           style={{ backgroundColor: 'var(--sb-primary)' }}
         >
           <Edit3 className="h-3.5 w-3.5" /> Edit Career Goals
         </button>
       }
     >
-      <StudentHubTabs hub="profile" />
 
       {msg && (
         <div className="mb-5 rounded-xl bg-teal-50 border border-teal-200 px-4 py-3 text-sm font-medium text-[#0F766E]">

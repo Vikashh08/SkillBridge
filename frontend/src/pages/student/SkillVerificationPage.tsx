@@ -12,7 +12,6 @@ import {
 } from 'lucide-react';
 import { apiRequest } from '../../api/client';
 import { DashboardLayout } from '../../components/DashboardLayout';
-import { StudentHubTabs } from '../../components/student/StudentHubTabs';
 import { ProficiencyBadge, VerificationTierBadge } from '../../components/student/SkillBadges';
 
 interface EvidenceItem {
@@ -125,10 +124,9 @@ export function SkillVerificationPage() {
 
   return (
     <DashboardLayout
-      title="Skills"
+      title="Skill Verification"
       subtitle="Attach projects, certificates, or pass a quick 3-question check to verify your skills."
     >
-      <StudentHubTabs hub="skills" />
 
       {msg && (
         <div className="mb-5 rounded-xl bg-teal-50 border border-teal-200 px-4 py-3 text-sm font-medium text-[#0F766E]">

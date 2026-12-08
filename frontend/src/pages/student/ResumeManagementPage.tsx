@@ -14,7 +14,6 @@ import {
 import { API_BASE, apiRequest } from '../../api/client';
 import { DashboardLayout } from '../../components/DashboardLayout';
 import { SlideDrawer } from '../../components/student/SlideDrawer';
-import { StudentHubTabs } from '../../components/student/StudentHubTabs';
 import type { JobPosting } from '../../types';
 
 interface ResumeRow {
@@ -150,20 +149,19 @@ export function ResumeManagementPage() {
 
   return (
     <DashboardLayout
-      title="Portfolio"
-      subtitle="Upload resume versions, review AI-suggested skills, and compare against jobs."
+      title="Resume & AI Analysis"
+      subtitle="Upload resume versions, review AI-suggested skills, and compare against target jobs."
       actions={
         <button
           type="button"
           onClick={() => setDrawerOpen(true)}
-          className="inline-flex items-center gap-2 rounded-full px-4 py-2 text-xs font-semibold text-white"
+          className="inline-flex items-center gap-2 rounded-full px-4 py-2 text-xs font-semibold text-white shadow-sm"
           style={{ backgroundColor: 'var(--sb-primary)' }}
         >
           <Plus className="h-4 w-4" /> Upload Resume
         </button>
       }
     >
-      <StudentHubTabs hub="portfolio" />
 
       {msg && (
         <div className="mb-5 rounded-xl bg-teal-50 border border-teal-200 px-4 py-3 text-sm font-medium text-[#0F766E]">
